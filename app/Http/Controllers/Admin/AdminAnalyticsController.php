@@ -117,13 +117,7 @@ class AdminAnalyticsController extends Controller
         $previousBounceRate = $previousUniqueVisitors > 0 ? round(($previousSinglePageVisitors / $previousUniqueVisitors) * 100) : 0;
         $bounceRateChange = $previousBounceRate > 0 ? $bounceRate - $previousBounceRate : null;
 
-        // Temps d'engagement moyen (en secondes) - Approche simplifiée
-        $engagementTime = 0;
-        if ($uniqueVisitors > 0) {
-            // Calcul simple : durée totale / nombre de visites
-            // Pour une estimation plus précise, on peut utiliser la durée moyenne estimée
-            $engagementTime = 30; // Valeur par défaut approximative (30 secondes)
-        }
+        $engagementTime = null;
 
         // Visites récurrentes (visiteurs qui reviennent)
         $recurringVisitors = SiteAnalytics::where('visited_at', '>=', $startDate)

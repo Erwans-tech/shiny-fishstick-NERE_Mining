@@ -6,6 +6,9 @@ use App\Models\SiteAnalytics;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use App\Http\Middleware\TrackVisitor;
 use Tests\TestCase;
 
 class AnalyticsPdfExportTest extends TestCase
@@ -106,5 +109,26 @@ class AnalyticsPdfExportTest extends TestCase
         ])->get(route('admin.analytics.index', ['days' => 7]))
             ->assertOk()
             ->assertSee('Exporter en PDF');
+    }
+
+    public function test_middleware_does_not_track_bots_assets_or_error_pages(): void
+    {
+        $middleware = new TrackVisitor();
+
+        $botRequest = Request::create('/contact', 'GET', server: ['HTTP_USER_AGENT' => 'Googlebot']);
+        $middleware->handle($botRequest, fn () => new Response('', 200));
+        $this->assertDatabaseCount('site_analytics', 0);
+
+        $assetRequest = Request::create('/images/photo.jpg', 'GET', server: ['HTTP_USER_AGENT' => 'Mozilla/5.0']);
+        $middleware->handle($assetRequest, fn () => new Response('', 200));
+        $this->assertDatabaseCount('site_analytics', 0);
+
+        $errorRequest = Request::create('/missing', 'GET', server: ['HTTP_USER_AGENT' => 'Mozilla/5.0']);
+        $middleware->handle($errorRequest, fn () => new Response('', 404));
+        $this->assertDatabaseCount('site_analytics', 0);
+
+        $pageRequest = Request::create('/contact', 'GET', server: ['HTTP_USER_AGENT' => 'Mozilla/5.0']);
+        $middleware->handle($pageRequest, fn () => new Response('', 200));
+        $this->assertDatabaseCount('site_analytics', 1);
     }
 }

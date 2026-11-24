@@ -85,7 +85,7 @@
 
 <table class="kpis"><tr>
     <td class="kpi">
-        <div class="label">Visites</div>
+        <div class="label">Pages vues</div>
         <div class="value">{{ $nf($totalVisits) }}</div>
         <div class="note">{!! $change($visitsChange) !!}</div>
     </td>
@@ -106,7 +106,7 @@
     </td>
 </tr></table>
 
-<h2>Visites {{ $bucketSize > 1 ? 'par période de ' . $bucketSize . ' jours' : 'par jour' }}</h2>
+<h2>Pages vues {{ $bucketSize > 1 ? 'par période de ' . $bucketSize . ' jours' : 'par jour' }}</h2>
 <table class="chart">
     <tr>
         @foreach($bars as $bar)

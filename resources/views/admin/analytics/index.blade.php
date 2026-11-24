@@ -51,7 +51,7 @@
             <div class="kpi-card kpi-primary">
                 <div class="kpi-icon">📈</div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Total visites</div>
+                    <div class="kpi-label">Pages vues</div>
                     <div class="kpi-value">{{ number_format($totalVisits) }}</div>
                     @if($visitsChange !== null)
                         <div class="kpi-trend {{ $visitsChange >= 0 ? 'trend-up' : 'trend-down' }}">
@@ -125,7 +125,7 @@
         <div class="chart-panel">
             <div class="chart-header">
                 <div>
-                    <h3 class="chart-title">📊 Évolution des visites</h3>
+                    <h3 class="chart-title">📊 Évolution des pages vues</h3>
                     <p class="chart-subtitle">Tendance sur {{ $days }} jours</p>
                 </div>
                 <span class="chart-badge">{{ $thisWeekVisits }} cette semaine</span>
