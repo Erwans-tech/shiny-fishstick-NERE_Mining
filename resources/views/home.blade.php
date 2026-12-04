@@ -144,7 +144,8 @@
             opacity:0; transition:opacity .35s ease;
         }
         .hero-orb.is-shown { opacity:1; }
-        .hero-orb svg { width:30px; height:30px; filter:drop-shadow(0 2px 8px rgba(0,0,0,.35)); }
+        .hero-orb svg { width:30px; height:30px; filter:drop-shadow(0 2px 8px rgba(0,0,0,.35)); transition:transform .3s ease; }
+        .hero-orb.is-prev svg { transform:rotate(180deg); }
         .hero-orb:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
         .hero { cursor:pointer; }
         .hero-layer-img {
@@ -656,7 +657,7 @@
         <div class="hero-accent" aria-hidden="true"></div>
 
         <svg class="hero-clip" aria-hidden="true" focusable="false"><clipPath id="heroBlobClip" clipPathUnits="userSpaceOnUse"><path d="M0 0Z"/></clipPath></svg>
-        <button type="button" class="hero-orb" data-hero-orb aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}">
+        <button type="button" class="hero-orb" data-hero-orb aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}" data-label-next="{{ $en ? 'Next slide' : 'Diapositive suivante' }}" data-label-prev="{{ $en ? 'Previous slide' : 'Diapositive précédente' }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <button type="button" class="hero-down" data-hero-down aria-label="{{ $en ? 'Scroll down' : 'Défiler vers le bas' }}">
@@ -1075,7 +1076,7 @@
             var autoplayMs = 7000;
             var current = 0, timer = null, visible = true;
             // orb: parked preview; burst: the blob growing after a click
-            var orb = { appear: 0, appearFrom: 0, appearAt: 0, x: null, y: null };
+            var orb = { appear: 0, appearFrom: 0, appearAt: 0, x: null, y: null, dir: 1 };
             // On desktop the orb follows the mouse; elsewhere it stays parked top-right
             var canFollow = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
             var pointer = { x: 0, y: 0, inside: false, overControl: false };
@@ -1121,7 +1122,26 @@
             }
 
             function easeOutBack(t) { var c = 1.4; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
-            function nextLayer() { return layers[(current + 1) % count]; }
+            function nextLayer() { return layers[(current + orb.dir + count) % count]; }
+            // Left half of the hero goes back, right half goes forward
+            function pointerDir() {
+                if (canFollow && pointer.inside && !pointer.overControl) return pointer.x < hero.clientWidth / 2 ? -1 : 1;
+                return 1;
+            }
+            function setDir(d, now) {
+                if (d === orb.dir) return;
+                nextLayer().classList.remove('is-next');
+                orb.dir = d;
+                var layer = nextLayer();
+                ensureImage(layer);
+                layer.classList.add('is-next');
+                if (orbBtn) {
+                    orbBtn.classList.toggle('is-prev', d < 0);
+                    orbBtn.setAttribute('aria-label', orbBtn.dataset[d < 0 ? 'labelPrev' : 'labelNext']);
+                }
+                // quick re-pop so the image swap inside the orb reads as intentional
+                if (orb.appearAt && now - orb.appearAt > 650) orb.appearAt = now - 200;
+            }
 
             function showOrb(now) {
                 var layer = nextLayer();
@@ -1142,6 +1162,7 @@
                     if (p >= 1) finish(now);
                 } else {
                     var o = orbTarget();
+                    if (count > 2) setDir(pointerDir(), now);
                     if (orb.x === null) { orb.x = o.x; orb.y = o.y; }
                     orb.x += (o.x - orb.x) * 0.14;
                     orb.y += (o.y - orb.y) * 0.14;
@@ -1238,19 +1259,20 @@
             function schedule() {
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {
-                    if (document.hidden || !visible || hero.contains(document.activeElement)) { schedule(); return; }
+                    if (document.hidden || !visible || pointer.inside || hero.contains(document.activeElement)) { schedule(); return; }
                     go(current + 1, orbOrigin(), true);
                 }, autoplayMs);
             }
 
             hero.addEventListener('click', function (event) {
                 if (event.target.closest && event.target.closest('[data-hero-orb]')) {
-                    go(current + 1, orbOrigin(), true);
+                    go(current + orb.dir, orbOrigin(), true);
                     return;
                 }
                 if (event.target.closest && event.target.closest('a, button')) return;
                 var rect = hero.getBoundingClientRect();
-                go(current + 1, { x: event.clientX - rect.left, y: event.clientY - rect.top }, false);
+                var x = event.clientX - rect.left;
+                go(current + (x < rect.width / 2 ? -1 : 1), { x: x, y: event.clientY - rect.top }, false);
             });
             if (canFollow) {
                 hero.addEventListener('pointermove', function (event) {
