@@ -12,7 +12,9 @@
             'title' => 'Néré Mining',
             'caption' => null,
             'kicker' => 'Néré Mining',
-            'copy' => $en ? 'A mining company rooted in the national economy' : 'Une entreprise minière à ancrage national'
+            'copy' => $en ? 'A mining company rooted in the national economy' : 'Une entreprise minière à ancrage national',
+            'lines' => $en ? ['Gold with', 'lasting value'] : ['L’or d’une', 'valeur durable'],
+            'link' => route($en ? 'english.company' : 'company'),
         ],
         [
             'type' => 'image', 
@@ -22,7 +24,9 @@
             'title' => 'Néré Mining',
             'caption' => null,
             'kicker' => 'Néré Mining',
-            'copy' => $en ? 'An operating mine: Riverstone Karma' : 'Une mine en exploitation : Riverstone Karma'
+            'copy' => $en ? 'An operating mine: Riverstone Karma' : 'Une mine en exploitation : Riverstone Karma',
+            'lines' => ['Riverstone', 'Karma'],
+            'link' => route($en ? 'english.karma' : 'karma'),
         ],
         [
             'type' => 'image', 
@@ -32,7 +36,9 @@
             'title' => 'Néré Mining',
             'caption' => null,
             'kicker' => 'Néré Mining',
-            'copy' => $en ? 'Exploration activities and a development portfolio' : 'Des activités d\'exploration et un portefeuille en développement'
+            'copy' => $en ? 'Exploration activities and a development portfolio' : 'Des activités d\'exploration et un portefeuille en développement',
+            'lines' => $en ? ['Exploring', 'tomorrow'] : ['Explorer', 'demain'],
+            'link' => route($en ? 'english.projects' : 'projects'),
         ],
         [
             'type' => 'image', 
@@ -42,7 +48,9 @@
             'title' => 'Néré Mining',
             'caption' => null,
             'kicker' => 'Néré Mining',
-            'copy' => $en ? 'An ambition based on performance, responsibility and shared value creation' : 'Une ambition fondée sur la performance, la responsabilité et la création de valeur partagée'
+            'copy' => $en ? 'An ambition based on performance, responsibility and shared value creation' : 'Une ambition fondée sur la performance, la responsabilité et la création de valeur partagée',
+            'lines' => $en ? ['Shared', 'value'] : ['Une valeur', 'partagée'],
+            'link' => route($en ? 'english.sustainability' : 'sustainability'),
         ],
     ]);
     
@@ -118,7 +126,7 @@
 
         /* ── HERO ────────────────────────────────── */
         .hero {
-            position:relative; min-height:64vh;
+            position:relative; min-height:max(600px, 88vh);
             display:flex; align-items:flex-end;
             overflow:hidden; color:#fff;
         }
@@ -176,12 +184,26 @@
             0%                { transform:scale(1.14) translate3d(0,0,0); }
             {{ $fadeEnd }}%, 100% { transform:scale(1.02) translate3d(0,0,0); }
         }
-        /* Text: comes in once the image is mostly there, leaves just before the next one */
+        /* Text layer of a slide: visible (and clickable) only during its own slot */
         @keyframes heroCopy {
-            0%, {{ $heroPct($heroFadeSeconds * .55) }}% { opacity:0; transform:translate3d(0,26px,0); filter:blur(8px); animation-timing-function:cubic-bezier(.16,1,.3,1); }
-            {{ $heroPct($heroFadeSeconds + .5) }}% { opacity:1; transform:translate3d(0,0,0); filter:blur(0); }
-            {{ $heroPct($heroSlotSeconds - .15) }}% { opacity:1; transform:translate3d(0,0,0); filter:blur(0); animation-timing-function:cubic-bezier(.7,0,.84,0); }
-            {{ $heroPct($heroSlotSeconds + .45) }}%, 100% { opacity:0; transform:translate3d(0,-14px,0); filter:blur(6px); }
+            0%, {{ $heroPct($heroFadeSeconds * .5) }}% { opacity:0; visibility:hidden; }
+            {{ $heroPct($heroFadeSeconds * .55) }}% { opacity:1; visibility:visible; }
+            {{ $heroPct($heroSlotSeconds + .35) }}% { opacity:1; visibility:visible; }
+            {{ $heroPct($heroSlotSeconds + .6) }}%, 100% { opacity:0; visibility:hidden; }
+        }
+        /* Giant title lines rise out of a mask, then leave upwards */
+        @keyframes heroLine {
+            0%, {{ $heroPct($heroFadeSeconds * .55) }}% { transform:translate3d(0,105%,0); animation-timing-function:cubic-bezier(.16,1,.3,1); }
+            {{ $heroPct($heroFadeSeconds + .7) }}% { transform:translate3d(0,0,0); }
+            {{ $heroPct($heroSlotSeconds - .1) }}% { transform:translate3d(0,0,0); animation-timing-function:cubic-bezier(.7,0,.84,0); }
+            {{ $heroPct($heroSlotSeconds + .45) }}%, 100% { transform:translate3d(0,-105%,0); }
+        }
+        /* Card sentence: words appear one after the other */
+        @keyframes heroWord {
+            0%, {{ $heroPct($heroFadeSeconds + .2) }}% { opacity:0; transform:translate3d(0,.45em,0); animation-timing-function:cubic-bezier(.16,1,.3,1); }
+            {{ $heroPct($heroFadeSeconds + .75) }}% { opacity:1; transform:translate3d(0,0,0); }
+            {{ $heroPct($heroSlotSeconds - .2) }}% { opacity:1; transform:translate3d(0,0,0); }
+            {{ $heroPct($heroSlotSeconds + .2) }}%, 100% { opacity:0; transform:translate3d(0,0,0); }
         }
         @keyframes heroProgress {
             from { transform:scaleX(0); }
@@ -191,6 +213,8 @@
             animation:heroFade {{ $heroDuration }}s infinite, heroZoom {{ $heroDuration }}s linear infinite;
         }
         .hero-copy-slide { animation:heroCopy {{ $heroDuration }}s infinite; }
+        .hero-line-in { animation:heroLine {{ $heroDuration }}s infinite; }
+        .hero-word { animation:heroWord {{ $heroDuration }}s infinite; }
         @foreach($heroImages as $index => $heroImage)
         @php
             $bgUrl = is_array($heroImage) ? ($heroImage['url'] ?? '') : $heroImage;
@@ -219,9 +243,10 @@
         /* Overlays */
         .hero-ov {
             position:absolute; inset:0; z-index:1;
+            /* Light veil: the photo stays the hero, the bottom darkens for the giant title */
             background:
-                linear-gradient(to right, rgba(18,4,4,.85) 0%, rgba(18,4,4,.48) 55%, rgba(18,4,4,.18) 100%),
-                linear-gradient(to top,   rgba(18,4,4,.72) 0%, transparent 50%);
+                linear-gradient(to right, rgba(18,4,4,.38) 0%, rgba(18,4,4,.12) 55%, rgba(18,4,4,.05) 100%),
+                linear-gradient(to top,   rgba(18,4,4,.82) 0%, rgba(18,4,4,.42) 38%, rgba(18,4,4,.08) 70%, rgba(18,4,4,.25) 100%);
             background-size:140% 140%,100% 100%;
             background-position:0% 0%,0% 0%;
             animation:heroLightDrift 16s ease-in-out infinite alternate;
@@ -234,31 +259,47 @@
             position:absolute; bottom:0; left:0; right:0; height:4px; z-index:3;
             background:linear-gradient(to right, var(--gold), var(--gold2) 60%, transparent 100%);
         }
-        .hero-copy {
-            position:absolute; z-index:3; left:12%; top:50%;
-            width:min(90vw,980px); min-height:200px; transform:translateY(-50%);
-            color:#fff; text-align:left; overflow:visible;
-            display:flex; align-items:center; justify-content:flex-start;
-        }
+        /* Text layer: a small linked card, then a giant two-line title across the bottom */
+        .hero-copy { position:absolute; inset:0; z-index:3; color:#fff; pointer-events:none; }
         .hero-copy-slide {
-            position:absolute; inset:0; opacity:0; will-change:opacity,transform,filter;
-            min-height:200px; width:100%;
-            display:flex; align-items:center;
-            padding:20px 0;
+            position:absolute; left:0; right:0; bottom:0;
+            display:flex; flex-direction:column; align-items:flex-start;
+            padding:0 3.2vw clamp(30px, 4.2vh, 52px);
+            opacity:0; visibility:hidden;
         }
-        .hero-copy-title {
-            display:block; max-width:min(68vw,680px);
-            font:700 clamp(40px,4.4vw,70px)/1.15 Inter,sans-serif;
-            letter-spacing:-.035em; text-transform:none;
-            color:#fff4dc;
-            background:linear-gradient(105deg,#fff4dc 0%,#ffc247 52%,#e5a72f 100%);
-            -webkit-background-clip:text; background-clip:text;
-            -webkit-text-fill-color:transparent;
-            text-shadow:0 4px 24px rgba(42,16,16,.55);
-            overflow-wrap:anywhere; word-break:break-word;
-            white-space:normal;
-            overflow:visible;
+        .hero-card {
+            display:flex; align-items:center; gap:clamp(16px, 2vw, 30px);
+            max-width:min(30em, 86vw); margin:0 0 clamp(18px, 3.4vh, 40px) .35vw;
+            color:#fff; text-decoration:none; pointer-events:auto;
         }
+        .hero-card-thumb {
+            flex:0 0 auto; width:clamp(58px, 5.2vw, 84px); aspect-ratio:1; border-radius:50%;
+            background:#2a0b0b center/cover no-repeat;
+            box-shadow:0 0 0 2px rgba(255,194,71,.9), 0 10px 30px rgba(0,0,0,.35);
+            transition:transform .4s cubic-bezier(.16,1,.3,1);
+        }
+        .hero-card-text {
+            font:600 clamp(16px, 1.35vw, 21px)/1.3 Inter,sans-serif; letter-spacing:-.01em;
+            text-shadow:0 2px 14px rgba(0,0,0,.45);
+        }
+        .hero-word { display:inline-block; }
+        .hero-word--last { white-space:nowrap; }
+        .hero-word svg {
+            width:.95em; height:.95em; margin-left:.35em; vertical-align:-.12em; color:var(--gold);
+            transition:transform .3s ease;
+        }
+        .hero-card:hover .hero-card-thumb, .hero-card:focus-visible .hero-card-thumb { transform:scale(1.08); }
+        .hero-card:hover .hero-word svg, .hero-card:focus-visible .hero-word svg { transform:translateX(5px); }
+        .hero-card:hover .hero-card-text, .hero-card:focus-visible .hero-card-text { text-decoration:underline; text-decoration-color:var(--gold); text-underline-offset:.22em; }
+        .hero-title {
+            width:100%; margin:0;
+            font:700 clamp(50px, 9.4vw, 172px)/.94 Inter,sans-serif;
+            letter-spacing:-.06em; color:#fff;
+            text-shadow:0 6px 40px rgba(0,0,0,.28);
+        }
+        .hero-line { display:block; overflow:hidden; padding:.02em .06em .1em 0; margin-bottom:-.1em; }
+        .hero-line:nth-child(even) { text-align:right; }
+        .hero-line-in { display:inline-block; will-change:transform; }
         /* Content grid */
         /* Stat tiles below the hero image */
         .hero-stats {
@@ -335,11 +376,13 @@
         }
         .hero-arrow:hover, .hero-arrow:focus-visible { background:var(--red); border-color:var(--red); }
         .hero-arrow svg { width:22px; height:22px; }
-        .hero-arrow--prev { left:2.5vw; }
-        .hero-arrow--next { right:2.5vw; }
+        /* Side by side in the top-right corner, clear of the card and the title */
+        .hero-arrow { top:clamp(20px, 4vh, 40px); transform:none; }
+        .hero-arrow--prev { right:calc(3.2vw + 58px); }
+        .hero-arrow--next { right:3.2vw; }
         @media (max-width:640px) {
-            .hero-arrow { width:40px; height:40px; top:auto; bottom:128px; transform:none; }
-            .hero-arrow--prev { left:16px; }
+            .hero-arrow { width:40px; height:40px; top:16px; }
+            .hero-arrow--prev { right:66px; }
             .hero-arrow--next { right:16px; }
         }
         /* Scroll hint */
@@ -673,7 +716,7 @@
         /* ── Responsive ──────────────────────────── */
         @media(max-width:900px) {
             .topbar { display:none; }
-            .hero { min-height:100svh; }
+            .hero { min-height:max(520px, calc(100svh - var(--hero-nav-h, 72px))); }
             .hero-stats { grid-template-columns:repeat(2,1fr); }
             .news-grid  { grid-template-columns:repeat(2,1fr); }
             .news-grid .news-card:first-child { grid-column:span 1; }
@@ -744,8 +787,25 @@
         <div class="hero-ov" aria-hidden="true"></div>
         <div class="hero-copy">
             @foreach($heroImages as $index => $heroImage)
+            @php
+                $slideDelay = $index * $heroSlotSeconds - $heroFadeSeconds;
+                $words = preg_split('/\s+/u', trim($heroImage['copy'] ?? ''));
+                $lastWord = array_pop($words);
+            @endphp
             <div class="hero-copy-slide">
-                <span class="hero-copy-title">{{ $heroImage['copy'] ?? '' }}</span>
+                @if(!empty($heroImage['link']))
+                <a class="hero-card" href="{{ $heroImage['link'] }}" aria-label="{{ $heroImage['copy'] }}">
+                    <span class="hero-card-thumb" style="background-image:url('{{ $heroImage['url'] }}')" aria-hidden="true"></span>
+                    <span class="hero-card-text" aria-hidden="true">
+                        @foreach($words as $w => $word)<span class="hero-word" style="animation-delay:{{ round($slideDelay + $w * .06, 2) }}s">{{ $word }}</span> @endforeach<span class="hero-word hero-word--last" style="animation-delay:{{ round($slideDelay + count($words) * .06, 2) }}s">{{ $lastWord }}<svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
+                    </span>
+                </a>
+                @endif
+                <h2 class="hero-title">
+                    @foreach(($heroImage['lines'] ?? [$heroImage['copy'] ?? '']) as $l => $line)
+                    <span class="hero-line"><span class="hero-line-in" style="animation-delay:{{ round($slideDelay + $l * .12, 2) }}s">{{ $line }}</span></span>
+                    @endforeach
+                </h2>
             </div>
             @endforeach
         </div>
@@ -1170,7 +1230,7 @@
             var slotMs = {{ $heroSlotSeconds * 1000 }};
             var count = {{ count($heroImages) }};
             var cycleMs = slotMs * count;
-            var names = ['heroFade', 'heroZoom', 'heroCopy', 'heroProgress'];
+            var names = ['heroFade', 'heroZoom', 'heroCopy', 'heroLine', 'heroWord', 'heroProgress'];
             var hero = document.querySelector('.hero');
             if (!hero || count < 2 || !hero.getAnimations) return;
             var bg = hero.querySelector('.hero-bg');
@@ -1202,6 +1262,8 @@
                 ghost.style.filter = style.filter;
                 ghost.style.backgroundImage = style.backgroundImage;
                 ghost.style.zIndex = '2';
+                ghost.style.visibility = 'visible';
+                ghost.querySelectorAll('*').forEach(function (child) { child.style.animation = 'none'; });
                 ghost.setAttribute('aria-hidden', 'true');
                 parent.appendChild(ghost);
                 ghost.animate(keyframes, { duration: duration, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' })
@@ -1224,7 +1286,7 @@
 
                     fadeOutCopyOf(mostVisible('.hero-slide, .hero-slide-video'), bg, [{ opacity: 1 }, { opacity: 0 }], 900);
                     fadeOutCopyOf(mostVisible('.hero-copy-slide'), copy,
-                        [{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: 'translate3d(0,-14px,0)', filter: 'blur(6px)' }], 400);
+                        [{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: 'translate3d(0,-24px,0)' }], 450);
 
                     var time = cycleMs * 2 + target * slotMs;
                     animations.forEach(function (animation) {
