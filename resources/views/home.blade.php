@@ -124,25 +124,29 @@
             display:flex; align-items:flex-end;
             overflow:hidden; color:#fff;
         }
-        /* Slideshow: one full-bleed layer per image. The next image is revealed
-           through an organic blob that follows the pointer, then grows to fill the hero. */
+        /* Slideshow: one full-bleed layer per image. A wobbling orb parked top-right
+           shows the next image; on click it bursts from the click point to fill the hero. */
         .hero {
             --hero-fs: clamp(44px, 10.4vw, 188px);
             --hero-pad-b: clamp(26px, 4vh, 48px);
-            --hero-blob: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200'%3E%3Cpath d='M60-71C75-55 79-31 82-6 85 19 87 46 74 62 61 78 33 83 7 82-19 81-44 74-62 58-80 42-91 17-87-6-83-29-64-50-44-66-24-82-3-93 19-92 41-91 45-87 60-71Z'/%3E%3C/svg%3E");
         }
         .hero-bg { position:absolute; inset:0; z-index:0; background:#1a0505; overflow:hidden; }
         .hero-layer { position:absolute; inset:0; visibility:hidden; overflow:hidden; }
         .hero-layer.is-active { visibility:visible; z-index:1; }
-        .hero-layer.is-next {
-            visibility:visible; z-index:2;
-            -webkit-mask-image:var(--hero-blob); mask-image:var(--hero-blob);
-            -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
-            /* a little wider than tall, for a more organic shape */
-            -webkit-mask-size:calc(var(--s, 0px) * 1.18) calc(var(--s, 0px) * .94); mask-size:calc(var(--s, 0px) * 1.18) calc(var(--s, 0px) * .94);
-            -webkit-mask-position:calc(var(--x, 50%) - var(--s, 0px) * .59) calc(var(--y, 50%) - var(--s, 0px) * .47);
-            mask-position:calc(var(--x, 50%) - var(--s, 0px) * .59) calc(var(--y, 50%) - var(--s, 0px) * .47);
+        .hero-layer.is-next { visibility:visible; z-index:2; clip-path:url(#heroBlobClip); -webkit-clip-path:url(#heroBlobClip); }
+        .hero-clip { position:absolute; width:0; height:0; overflow:hidden; }
+        /* Chevron at the centre of the parked orb (a real button for keyboards) */
+        .hero-orb {
+            position:absolute; z-index:4; left:0; top:0;
+            width:64px; height:64px; margin:-32px 0 0 -32px; padding:0;
+            display:flex; align-items:center; justify-content:center;
+            border:0; border-radius:50%; background:none; color:#fff; cursor:pointer;
+            opacity:0; transition:opacity .35s ease;
         }
+        .hero-orb.is-shown { opacity:1; }
+        .hero-orb svg { width:30px; height:30px; filter:drop-shadow(0 2px 8px rgba(0,0,0,.35)); }
+        .hero-orb:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+        .hero { cursor:pointer; }
         .hero-layer-img {
             position:absolute; inset:0;
             background:#1a0505 center/cover no-repeat;
@@ -201,7 +205,6 @@
         }
         .hero-down svg { width:34px; height:34px; transition:transform .3s ease; }
         .hero-down:hover svg, .hero-down:focus-visible svg { transform:translateY(5px); }
-        .hero.has-peek { cursor:pointer; }
         @media (max-width:900px) {
             .hero-card { left:4vw; right:auto; width:auto; max-width:88vw; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
             .hero-down { display:none; }
@@ -271,25 +274,6 @@
         }
         .hero-stat:hover .hero-stat-lbl {
             color:#fff;
-        }
-        /* Carousel arrows */
-        .hero-arrow {
-            position:absolute; top:50%; z-index:4; transform:translateY(-50%);
-            width:48px; height:48px; border-radius:50%;
-            display:flex; align-items:center; justify-content:center;
-            border:1px solid rgba(255,255,255,.4); background:rgba(26,5,5,.4); color:#fff;
-            cursor:pointer; backdrop-filter:blur(4px); transition:background .2s, border-color .2s;
-        }
-        .hero-arrow:hover, .hero-arrow:focus-visible { background:var(--red); border-color:var(--red); }
-        .hero-arrow svg { width:22px; height:22px; }
-        /* Side by side in the top-right corner, clear of the card and the title */
-        .hero-arrow { top:clamp(20px, 4vh, 40px); transform:none; }
-        .hero-arrow--prev { right:calc(3.2vw + 58px); }
-        .hero-arrow--next { right:3.2vw; }
-        @media (max-width:640px) {
-            .hero-arrow { width:40px; height:40px; top:16px; }
-            .hero-arrow--prev { right:66px; }
-            .hero-arrow--next { right:16px; }
         }
         /* ── Buttons ─────────────────────────────── */
         .btn {
@@ -671,11 +655,9 @@
         </div>
         <div class="hero-accent" aria-hidden="true"></div>
 
-        <button type="button" class="hero-arrow hero-arrow--prev" data-hero-step="-1" aria-label="{{ $en ? 'Previous slide' : 'Diapositive précédente' }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
-        <button type="button" class="hero-arrow hero-arrow--next" data-hero-step="1" aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        <svg class="hero-clip" aria-hidden="true" focusable="false"><clipPath id="heroBlobClip" clipPathUnits="userSpaceOnUse"><path d="M0 0Z"/></clipPath></svg>
+        <button type="button" class="hero-orb" data-hero-orb aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <button type="button" class="hero-down" data-hero-down aria-label="{{ $en ? 'Scroll down' : 'Défiler vers le bas' }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
@@ -1070,9 +1052,9 @@
     <script defer src="{{ asset('js/image-protection.js') }}"></script>
     @endproduction
     <script>
-        // Hero carousel: the next image shows through an organic blob that follows the
-        // pointer; on click (or every few seconds) the blob grows to fill the hero, while
-        // the giant title of the old slide drops out and the new one drops in from above.
+        // Hero carousel (Patreon style): a wobbling orb parked top-right shows the next
+        // image. A click anywhere starts a small blob at the click point that bursts out
+        // to fill the hero, while the giant title lines drop out and the new ones drop in.
         (function () {
             var hero = document.querySelector('[data-hero]');
             if (!hero) return;
@@ -1086,100 +1068,92 @@
                     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });
             }
-            if (count < 2) return;
+            var orbBtn = hero.querySelector('[data-hero-orb]');
+            var clip = document.querySelector('#heroBlobClip path');
+            if (count < 2 || !clip) { if (orbBtn) orbBtn.hidden = true; return; }
 
-            // Like the rest of the page, the carousel keeps its motion when the system asks to
-            // reduce it (otherwise it would look broken); only the zoom on the image is dropped.
-            var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            var canPeek = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
             var autoplayMs = 7000;
-            var current = 0, busy = false, timer = null;
-            var pointer = { x: 0, y: 0, inside: false };
-            var peek = { x: 0, y: 0, s: 0, target: 0, layer: null };
+            var current = 0, timer = null, visible = true;
+            // orb: parked preview; burst: the blob growing after a click
+            var orb = { appear: 0, appearFrom: 0, appearAt: 0 };
+            var burst = null;
 
             function imgOf(layer) { return layer.querySelector('.hero-layer-img'); }
             function ensureImage(layer) {
                 var img = imgOf(layer);
                 if (!img.style.backgroundImage) img.style.backgroundImage = "url('" + img.dataset.heroSrc + "')";
             }
-            // Load the other images once the page has settled
             window.addEventListener('load', function () {
                 layers.forEach(function (layer, i) {
                     window.setTimeout(function () {
                         var probe = new Image();
                         probe.onload = function () { ensureImage(layer); };
                         probe.src = imgOf(layer).dataset.heroSrc;
-                    }, 600 * i);
+                    }, 400 * i);
                 });
             });
 
-            function setMask(layer, x, y, s) {
-                layer.style.setProperty('--x', x + 'px');
-                layer.style.setProperty('--y', y + 'px');
-                layer.style.setProperty('--s', Math.max(0, s) + 'px');
+            function parked() {
+                var w = hero.clientWidth, h = hero.clientHeight;
+                return { x: w * 0.82, y: h * 0.29, r: Math.max(44, w * 0.09) };
             }
-            function clearMask(layer) {
-                layer.classList.remove('is-next');
-                ['--x', '--y', '--s'].forEach(function (p) { layer.style.removeProperty(p); });
-            }
-            function peekSize() { return Math.max(150, Math.min(hero.clientWidth, hero.clientHeight) * 0.3); }
 
-            // Pointer-following preview of the next image (desktop only)
-            function startPeek() {
-                if (busy) return;
-                var layer = layers[(current + 1) % count];
-                if (peek.layer !== layer) {
-                    if (peek.layer) clearMask(peek.layer);
-                    peek.layer = layer;
-                    peek.s = 0;
-                    peek.x = pointer.x; peek.y = pointer.y;
+            // Organic closed shape: 8 points whose radius drifts with time, smoothed
+            // with a Catmull-Rom spline, a little wider than tall.
+            function blobPath(cx, cy, r, t, wobble) {
+                var n = 8, pts = [], i;
+                for (i = 0; i < n; i++) {
+                    var a = i / n * Math.PI * 2 + t * 0.18;
+                    var k = 1 + wobble * (Math.sin(t * 1.6 + i * 1.9) * 0.5 + Math.sin(t * 2.7 + i * 3.3) * 0.3 + Math.sin(t * 0.9 + i * 5.1) * 0.2);
+                    pts.push([cx + Math.cos(a) * r * k * 1.07, cy + Math.sin(a) * r * k * 0.94]);
                 }
+                var d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+                for (i = 0; i < n; i++) {
+                    var p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+                    d += 'C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ' ' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)
+                        + ' ' + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ' ' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)
+                        + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+                }
+                return d + 'Z';
+            }
+
+            function easeOutBack(t) { var c = 1.4; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
+            function nextLayer() { return layers[(current + 1) % count]; }
+
+            function showOrb(now) {
+                var layer = nextLayer();
                 ensureImage(layer);
                 layer.classList.add('is-next');
-                peek.target = peekSize();
-                hero.classList.add('has-peek');
+                orb.appearFrom = 0; orb.appearAt = now;
+                if (orbBtn) orbBtn.classList.add('is-shown');
             }
-            function stopPeek() {
-                peek.target = 0;
-                hero.classList.remove('has-peek');
-            }
-            function tick() {
-                if (!busy && peek.layer) {
-                    peek.x += (pointer.x - peek.x) * 0.16;
-                    peek.y += (pointer.y - peek.y) * 0.16;
-                    peek.s += (peek.target - peek.s) * 0.12;
-                    if (peek.target === 0 && peek.s < 1) {
-                        clearMask(peek.layer);
-                        peek.layer = null;
-                    } else {
-                        setMask(peek.layer, peek.x, peek.y, peek.s);
-                    }
+
+            function frame(now) {
+                var t = now / 1000;
+                if (burst) {
+                    var e = now - burst.start;
+                    // stays small for a moment, then accelerates out (measured on patreon.com)
+                    var p = Math.max(0, Math.min(1, (e - burst.hold) / burst.grow));
+                    var r = burst.r0 + (burst.r1 - burst.r0) * Math.pow(p, 2.4);
+                    clip.setAttribute('d', blobPath(burst.x, burst.y, r, t, 0.13 * (1 - p * 0.5)));
+                    if (p >= 1) finish(now);
+                } else {
+                    var o = parked();
+                    var a = Math.max(0, Math.min(1, (now - orb.appearAt) / 650));
+                    var s = orb.appearAt ? easeOutBack(a) : 0;
+                    clip.setAttribute('d', blobPath(o.x, o.y, o.r * s, t, 0.14));
+                    if (orbBtn) orbBtn.style.transform = 'translate(' + o.x.toFixed(1) + 'px,' + o.y.toFixed(1) + 'px)';
                 }
-                window.requestAnimationFrame(tick);
+                if (visible || burst) window.requestAnimationFrame(frame);
+                else running = false;
             }
-            if (canPeek) window.requestAnimationFrame(tick);
-
-            function localPoint(event) {
-                var rect = hero.getBoundingClientRect();
-                return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-            }
-            function isControl(target) { return target.closest && target.closest('a, button'); }
-
-            if (canPeek) {
-                hero.addEventListener('pointermove', function (event) {
-                    var p = localPoint(event);
-                    pointer.x = p.x; pointer.y = p.y;
-                    if (!pointer.inside) { pointer.inside = true; peek.x = p.x; peek.y = p.y; }
-                    if (isControl(event.target)) stopPeek(); else startPeek();
-                });
-                hero.addEventListener('pointerleave', function () { pointer.inside = false; stopPeek(); });
-            }
-
-            function easeInOutCubic(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+            var running = false;
+            function run() { if (!running) { running = true; window.requestAnimationFrame(frame); } }
 
             function animateCopy(from, to) {
                 var outLines = from.querySelectorAll('.hero-line-in');
                 var inLines = to.querySelectorAll('.hero-line-in');
+                var n = Math.max(outLines.length, inLines.length);
                 var outCard = from.querySelector('.hero-card');
                 var inCard = to.querySelector('.hero-card');
                 from.classList.remove('is-active');
@@ -1187,95 +1161,96 @@
                 from.setAttribute('aria-hidden', 'true'); from.inert = true;
                 to.classList.add('is-active');
                 to.removeAttribute('aria-hidden'); to.inert = false;
-                var last = null;
-                Array.prototype.forEach.call(outLines, function (line, i) {
-                    last = line.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(160%)' }],
-                        { duration: 650, delay: i * 70, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' });
-                });
-                if (outCard) outCard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
-                var done = function () {
-                    from.classList.remove('is-leaving');
-                    from.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
-                };
-                if (last) last.finished.then(done, done); else done();
 
+                // Bottom line leaves first, then the one above; same order on the way in.
+                var anims = [];
+                Array.prototype.forEach.call(outLines, function (line, i) {
+                    anims.push(line.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(160%)' }],
+                        { duration: 380, delay: 620 + (outLines.length - 1 - i) * 220, easing: 'cubic-bezier(.55,0,.9,.4)', fill: 'both' }));
+                });
+                if (outCard) anims.push(outCard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 600, fill: 'both' }));
                 Array.prototype.forEach.call(inLines, function (line, i) {
                     line.animate([{ transform: 'translateY(-160%)' }, { transform: 'translateY(0)' }],
-                        { duration: 1000, delay: 380 + i * 90, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+                        { duration: 480, delay: 620 + n * 180 + (inLines.length - 1 - i) * 220, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
                 });
-                if (inCard) inCard.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }],
-                    { duration: 500, delay: 700, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+                if (inCard) inCard.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }],
+                    { duration: 400, delay: 1000, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+
+                Promise.all(anims.map(function (a) { return a.finished; })).then(function () {
+                    from.classList.remove('is-leaving');
+                    anims.forEach(function (a) { a.cancel(); });
+                }, function () { from.classList.remove('is-leaving'); });
             }
 
-            function go(target, origin) {
+            function go(target, origin, fromOrb) {
                 target = (target + count) % count;
-                if (busy || target === current) return;
-                busy = true;
+                if (burst || target === current) return;
                 window.clearTimeout(timer);
-                hero.classList.remove('has-peek');
+                if (orbBtn) orbBtn.classList.remove('is-shown');
 
-                var from = layers[current];
+                layers.forEach(function (l) { if (l !== layers[target]) l.classList.remove('is-next'); });
                 var to = layers[target];
-                var startSize = 0;
-                if (peek.layer === to) {
-                    startSize = peek.s;
-                    origin = { x: peek.x, y: peek.y };
-                } else if (peek.layer) {
-                    clearMask(peek.layer);
-                }
-                peek.layer = null; peek.s = 0; peek.target = 0;
-
                 ensureImage(to);
                 to.classList.add('is-next');
+
                 var w = hero.clientWidth, h = hero.clientHeight;
                 var reach = Math.max(
                     Math.hypot(origin.x, origin.y), Math.hypot(w - origin.x, origin.y),
                     Math.hypot(origin.x, h - origin.y), Math.hypot(w - origin.x, h - origin.y)
                 );
-                var endSize = reach * 3.1;
-                var duration = 1150;
-                if (!reduce) {
-                    imgOf(to).animate([{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }],
-                        { duration: 1600, easing: 'cubic-bezier(.16,1,.3,1)' });
-                }
+                var o = parked();
+                var now = performance.now();
+                burst = {
+                    x: origin.x, y: origin.y, start: now, target: target,
+                    r0: fromOrb ? o.r : Math.max(18, w * 0.0225),
+                    r1: reach * 1.25,
+                    hold: fromOrb ? 60 : 170,
+                    grow: 780
+                };
                 animateCopy(copies[current], copies[target]);
-
-                var start = null;
-                function step(now) {
-                    if (start === null) start = now;
-                    var t = Math.min(1, (now - start) / duration);
-                    setMask(to, origin.x, origin.y, startSize + (endSize - startSize) * easeInOutCubic(t));
-                    if (t < 1) { window.requestAnimationFrame(step); return; }
-                    from.classList.remove('is-active');
-                    to.classList.add('is-active');
-                    clearMask(to);
-                    current = target;
-                    busy = false;
-                    schedule();
-                    if (pointer.inside && canPeek) startPeek();
-                }
-                window.requestAnimationFrame(step);
+                run();
             }
 
-            function defaultOrigin() {
-                if (pointer.inside) return { x: pointer.x, y: pointer.y };
-                return { x: hero.clientWidth * 0.72, y: hero.clientHeight * 0.42 };
+            function finish(now) {
+                var to = layers[burst.target];
+                layers[current].classList.remove('is-active');
+                to.classList.add('is-active');
+                to.classList.remove('is-next');
+                current = burst.target;
+                burst = null;
+                showOrb(now + 250);
+                schedule();
             }
+
+            function orbOrigin() { var o = parked(); return { x: o.x, y: o.y }; }
             function schedule() {
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {
-                    if (document.hidden || hero.contains(document.activeElement)) { schedule(); return; }
-                    go(current + 1, defaultOrigin());
+                    if (document.hidden || !visible || hero.contains(document.activeElement)) { schedule(); return; }
+                    go(current + 1, orbOrigin(), true);
                 }, autoplayMs);
             }
 
             hero.addEventListener('click', function (event) {
-                var step = event.target.closest && event.target.closest('[data-hero-step]');
-                if (step) { go(current + Number(step.dataset.heroStep), event.detail ? localPoint(event) : defaultOrigin()); return; }
-                if (isControl(event.target)) return;
-                go(current + 1, localPoint(event));
+                if (event.target.closest && event.target.closest('[data-hero-orb]')) {
+                    go(current + 1, orbOrigin(), true);
+                    return;
+                }
+                if (event.target.closest && event.target.closest('a, button')) return;
+                var rect = hero.getBoundingClientRect();
+                go(current + 1, { x: event.clientX - rect.left, y: event.clientY - rect.top }, false);
             });
             document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(function (entries) {
+                    visible = entries[0].isIntersecting;
+                    if (visible) run();
+                }).observe(hero);
+            }
+
+            ensureImage(nextLayer());
+            showOrb(performance.now() + 500);
+            run();
             schedule();
         })();
     </script>
