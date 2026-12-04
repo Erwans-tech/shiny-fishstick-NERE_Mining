@@ -54,12 +54,6 @@
         ],
     ]);
     
-    // Each slide is shown $heroSlotSeconds, cross-fading over $heroFadeSeconds
-    // with the next one; every slide shares the same keyframes, offset by a delay.
-    $heroSlotSeconds = 6;
-    $heroFadeSeconds = 1.4;
-    $heroDuration = count($heroImages) * $heroSlotSeconds;
-    $heroPct = fn (float $seconds) => round($seconds / max($heroDuration, 1) * 100, 3);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $loc }}">
@@ -130,176 +124,88 @@
             display:flex; align-items:flex-end;
             overflow:hidden; color:#fff;
         }
-        /* Slideshow */
+        /* Slideshow: one full-bleed layer per image. The next image is revealed
+           through an organic blob that follows the pointer, then grows to fill the hero. */
+        .hero {
+            --hero-fs: clamp(44px, 10.4vw, 188px);
+            --hero-pad-b: clamp(26px, 4vh, 48px);
+            --hero-blob: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200'%3E%3Cpath d='M60-71C75-55 79-31 82-6 85 19 87 46 74 62 61 78 33 83 7 82-19 81-44 74-62 58-80 42-91 17-87-6-83-29-64-50-44-66-24-82-3-93 19-92 41-91 45-87 60-71Z'/%3E%3C/svg%3E");
+        }
         .hero-bg { position:absolute; inset:0; z-index:0; background:#1a0505; overflow:hidden; }
-        .hero-slide {
+        .hero-layer { position:absolute; inset:0; visibility:hidden; overflow:hidden; }
+        .hero-layer.is-active { visibility:visible; z-index:1; }
+        .hero-layer.is-next {
+            visibility:visible; z-index:2;
+            -webkit-mask-image:var(--hero-blob); mask-image:var(--hero-blob);
+            -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+            /* a little wider than tall, for a more organic shape */
+            -webkit-mask-size:calc(var(--s, 0px) * 1.18) calc(var(--s, 0px) * .94); mask-size:calc(var(--s, 0px) * 1.18) calc(var(--s, 0px) * .94);
+            -webkit-mask-position:calc(var(--x, 50%) - var(--s, 0px) * .59) calc(var(--y, 50%) - var(--s, 0px) * .47);
+            mask-position:calc(var(--x, 50%) - var(--s, 0px) * .59) calc(var(--y, 50%) - var(--s, 0px) * .47);
+        }
+        .hero-layer-img {
             position:absolute; inset:0;
-            background-size:cover; background-position:center;
-            opacity:0; transform:scale(1.14);
-            filter:saturate(1.03) contrast(1.04) brightness(.9);
-            will-change:opacity,transform;
-            backface-visibility:hidden;
+            background:#1a0505 center/cover no-repeat;
+            filter:saturate(1.03) contrast(1.04) brightness(.92);
+            will-change:transform;
         }
-        .hero-slide:nth-child(even), .hero-slide-video:nth-child(even) { transform-origin:right center; }
-        .hero-slide:nth-child(odd), .hero-slide-video:nth-child(odd) { transform-origin:left center; }
-        /* Slide vidéo  - iframe en fond plein écran */
-        .hero-slide-video {
-            position:absolute; inset:0;
-            opacity:0;
-            pointer-events:none;
-            will-change:opacity,transform;
-        }
-        .hero-slide-video iframe {
-            position:absolute;
-            top:50%; left:50%;
-            width:177.78vh; /* 16:9 ratio */
-            height:100vh;
-            min-width:100%;
-            min-height:56.25vw;
-            transform:translate(-50%,-50%);
-            border:0;
-            pointer-events:none;
-        }
-        .hero-slide-video video {
-            position:absolute;
-            inset:0;
-            width:100%;
-            height:100%;
-            object-fit:cover;
-            pointer-events:none;
-        }
-        @php
-            $fadeIn  = $heroPct($heroFadeSeconds);
-            $fadeOut = $heroPct($heroSlotSeconds);
-            $fadeEnd = $heroPct($heroSlotSeconds + $heroFadeSeconds);
-        @endphp
-        /* Image: smooth cross-fade, plus a slow continuous zoom (Ken Burns) */
-        @keyframes heroFade {
-            0%                { opacity:0; animation-timing-function:cubic-bezier(.45,0,.55,1); }
-            {{ $fadeIn }}%    { opacity:1; }
-            {{ $fadeOut }}%   { opacity:1; animation-timing-function:cubic-bezier(.45,0,.55,1); }
-            {{ $fadeEnd }}%, 100% { opacity:0; }
-        }
-        @keyframes heroZoom {
-            0%                { transform:scale(1.14) translate3d(0,0,0); }
-            {{ $fadeEnd }}%, 100% { transform:scale(1.02) translate3d(0,0,0); }
-        }
-        /* Text layer of a slide: visible (and clickable) only during its own slot */
-        @keyframes heroCopy {
-            0%, {{ $heroPct($heroFadeSeconds * .5) }}% { opacity:0; visibility:hidden; }
-            {{ $heroPct($heroFadeSeconds * .55) }}% { opacity:1; visibility:visible; }
-            {{ $heroPct($heroSlotSeconds + .35) }}% { opacity:1; visibility:visible; }
-            {{ $heroPct($heroSlotSeconds + .6) }}%, 100% { opacity:0; visibility:hidden; }
-        }
-        /* Giant title lines rise out of a mask, then leave upwards */
-        @keyframes heroLine {
-            0%, {{ $heroPct($heroFadeSeconds * .55) }}% { transform:translate3d(0,105%,0); animation-timing-function:cubic-bezier(.16,1,.3,1); }
-            {{ $heroPct($heroFadeSeconds + .7) }}% { transform:translate3d(0,0,0); }
-            {{ $heroPct($heroSlotSeconds - .1) }}% { transform:translate3d(0,0,0); animation-timing-function:cubic-bezier(.7,0,.84,0); }
-            {{ $heroPct($heroSlotSeconds + .45) }}%, 100% { transform:translate3d(0,-105%,0); }
-        }
-        /* Card sentence: words appear one after the other */
-        @keyframes heroWord {
-            0%, {{ $heroPct($heroFadeSeconds + .2) }}% { opacity:0; transform:translate3d(0,.45em,0); animation-timing-function:cubic-bezier(.16,1,.3,1); }
-            {{ $heroPct($heroFadeSeconds + .75) }}% { opacity:1; transform:translate3d(0,0,0); }
-            {{ $heroPct($heroSlotSeconds - .2) }}% { opacity:1; transform:translate3d(0,0,0); }
-            {{ $heroPct($heroSlotSeconds + .2) }}%, 100% { opacity:0; transform:translate3d(0,0,0); }
-        }
-        @keyframes heroProgress {
-            from { transform:scaleX(0); }
-            to   { transform:scaleX(1); }
-        }
-        .hero-slide, .hero-slide-video {
-            animation:heroFade {{ $heroDuration }}s infinite, heroZoom {{ $heroDuration }}s linear infinite;
-        }
-        .hero-copy-slide { animation:heroCopy {{ $heroDuration }}s infinite; }
-        .hero-line-in { animation:heroLine {{ $heroDuration }}s infinite; }
-        .hero-word { animation:heroWord {{ $heroDuration }}s infinite; }
-        @foreach($heroImages as $index => $heroImage)
-        @php
-            $bgUrl = is_array($heroImage) ? ($heroImage['url'] ?? '') : $heroImage;
-            $delay = round($index * $heroSlotSeconds - $heroFadeSeconds, 2);
-        @endphp
-        .hero-slide:nth-child({{ $index + 1 }}), .hero-slide-video:nth-child({{ $index + 1 }}), .hero-copy-slide:nth-child({{ $index + 1 }}) { animation-delay:{{ $delay }}s; }
-        @if($index === 0)
-        .hero-slide:nth-child(1) { background-image:url('{{ $bgUrl }}'); }
-        @endif
-        @endforeach
-        /* Time left on the current slide */
-        .hero-progress {
-            position:absolute; left:0; right:0; bottom:4px; height:3px; z-index:3;
-            background:rgba(255,255,255,.12); overflow:hidden; pointer-events:none;
-        }
-        .hero-progress::after {
-            content:''; position:absolute; inset:0;
-            background:linear-gradient(to right, var(--gold2), var(--gold));
-            transform-origin:left center;
-            animation:heroProgress {{ $heroSlotSeconds }}s linear infinite;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .hero-slide, .hero-slide-video { animation-name:heroFade, none; transform:none; }
-            .hero-copy-slide { filter:none; }
-        }
-        /* Overlays */
+        /* Overlay: the photo stays the star, the bottom darkens for the title */
         .hero-ov {
-            position:absolute; inset:0; z-index:1;
-            /* Light veil: the photo stays the hero, the bottom darkens for the giant title */
+            position:absolute; inset:0; z-index:3; pointer-events:none;
             background:
-                linear-gradient(to right, rgba(18,4,4,.38) 0%, rgba(18,4,4,.12) 55%, rgba(18,4,4,.05) 100%),
-                linear-gradient(to top,   rgba(18,4,4,.82) 0%, rgba(18,4,4,.42) 38%, rgba(18,4,4,.08) 70%, rgba(18,4,4,.25) 100%);
-            background-size:140% 140%,100% 100%;
-            background-position:0% 0%,0% 0%;
-            animation:heroLightDrift 16s ease-in-out infinite alternate;
-        }
-        @keyframes heroLightDrift {
-            from { background-position:0% 0%,0% 0%; }
-            to { background-position:100% 18%,0% 0%; }
+                linear-gradient(to top, rgba(18,4,4,.72) 0%, rgba(18,4,4,.34) 34%, rgba(18,4,4,0) 62%),
+                linear-gradient(to bottom, rgba(18,4,4,.28) 0%, rgba(18,4,4,0) 22%);
         }
         .hero-accent {
-            position:absolute; bottom:0; left:0; right:0; height:4px; z-index:3;
+            position:absolute; bottom:0; left:0; right:0; height:4px; z-index:5;
             background:linear-gradient(to right, var(--gold), var(--gold2) 60%, transparent 100%);
         }
-        /* Text layer: a small linked card, then a giant two-line title across the bottom */
-        .hero-copy { position:absolute; inset:0; z-index:3; color:#fff; pointer-events:none; }
-        .hero-copy-slide {
-            position:absolute; left:0; right:0; bottom:0;
-            display:flex; flex-direction:column; align-items:flex-start;
-            padding:0 3.2vw clamp(30px, 4.2vh, 52px);
-            opacity:0; visibility:hidden;
-        }
-        .hero-card {
-            display:flex; align-items:center; gap:clamp(16px, 2vw, 30px);
-            max-width:min(30em, 86vw); margin:0 0 clamp(18px, 3.4vh, 40px) .35vw;
-            color:#fff; text-decoration:none; pointer-events:auto;
-        }
-        .hero-card-thumb {
-            flex:0 0 auto; width:clamp(58px, 5.2vw, 84px); aspect-ratio:1; border-radius:50%;
-            background:#2a0b0b center/cover no-repeat;
-            box-shadow:0 0 0 2px rgba(255,194,71,.9), 0 10px 30px rgba(0,0,0,.35);
-            transition:transform .4s cubic-bezier(.16,1,.3,1);
-        }
-        .hero-card-text {
-            font:600 clamp(16px, 1.35vw, 21px)/1.3 Inter,sans-serif; letter-spacing:-.01em;
-            text-shadow:0 2px 14px rgba(0,0,0,.45);
-        }
-        .hero-word { display:inline-block; }
-        .hero-word--last { white-space:nowrap; }
-        .hero-word svg {
-            width:.95em; height:.95em; margin-left:.35em; vertical-align:-.12em; color:var(--gold);
-            transition:transform .3s ease;
-        }
-        .hero-card:hover .hero-card-thumb, .hero-card:focus-visible .hero-card-thumb { transform:scale(1.08); }
-        .hero-card:hover .hero-word svg, .hero-card:focus-visible .hero-word svg { transform:translateX(5px); }
-        .hero-card:hover .hero-card-text, .hero-card:focus-visible .hero-card-text { text-decoration:underline; text-decoration-color:var(--gold); text-underline-offset:.22em; }
+        /* Text layer: one per slide, only the current one is shown */
+        .hero-copy { position:absolute; inset:0; z-index:4; color:#fff; pointer-events:none; }
+        .hero-copy-slide { position:absolute; inset:0; visibility:hidden; }
+        .hero-copy-slide.is-active, .hero-copy-slide.is-leaving { visibility:visible; }
         .hero-title {
-            width:100%; margin:0;
-            font:700 clamp(50px, 9.4vw, 172px)/.94 Inter,sans-serif;
-            letter-spacing:-.06em; color:#fff;
-            text-shadow:0 6px 40px rgba(0,0,0,.28);
+            position:absolute; left:0; right:0; bottom:var(--hero-pad-b); margin:0;
+            padding:0 3vw;
+            font-family:Inter,sans-serif; font-weight:300; font-size:var(--hero-fs);
+            line-height:.95; letter-spacing:-.055em; color:#fff;
         }
-        .hero-line { display:block; overflow:hidden; padding:.02em .06em .1em 0; margin-bottom:-.1em; }
+        .hero-line { display:block; overflow:hidden; padding:.04em .05em .12em; margin-bottom:-.14em; }
         .hero-line:nth-child(even) { text-align:right; }
         .hero-line-in { display:inline-block; will-change:transform; }
+        /* Small linked card, on the right at the height of the first line */
+        .hero-card {
+            position:absolute; right:3.4vw;
+            bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 1.02);
+            display:flex; align-items:center; gap:16px;
+            width:min(23em, 34vw);
+            color:#fff; text-decoration:none; pointer-events:auto;
+            font:600 clamp(14px, 1.05vw, 17px)/1.3 Inter,sans-serif;
+            text-shadow:0 2px 12px rgba(0,0,0,.45);
+        }
+        .hero-card-thumb {
+            flex:0 0 auto; width:clamp(54px, 4.4vw, 72px); aspect-ratio:1; border-radius:50%;
+            background:#2a0b0b center/cover no-repeat;
+            box-shadow:0 0 0 2px rgba(255,194,71,.85), 0 8px 24px rgba(0,0,0,.35);
+            transition:transform .4s cubic-bezier(.16,1,.3,1);
+        }
+        .hero-card svg { width:.95em; height:.95em; margin-left:.3em; vertical-align:-.12em; color:var(--gold); transition:transform .3s ease; }
+        .hero-card:hover .hero-card-thumb, .hero-card:focus-visible .hero-card-thumb { transform:scale(1.08); }
+        .hero-card:hover svg, .hero-card:focus-visible svg { transform:translateX(4px); }
+        .hero-card:hover .hero-card-text, .hero-card:focus-visible .hero-card-text { text-decoration:underline; text-decoration-color:var(--gold); text-underline-offset:.22em; }
+        /* Down arrow, bottom left */
+        .hero-down {
+            position:absolute; left:3.2vw; bottom:calc(var(--hero-pad-b) + 4px); z-index:5;
+            width:44px; height:44px; display:flex; align-items:center; justify-content:center;
+            border:0; background:none; color:#fff; cursor:pointer; padding:0;
+        }
+        .hero-down svg { width:34px; height:34px; transition:transform .3s ease; }
+        .hero-down:hover svg, .hero-down:focus-visible svg { transform:translateY(5px); }
+        .hero.has-peek { cursor:pointer; }
+        @media (max-width:900px) {
+            .hero-card { left:4vw; right:auto; width:auto; max-width:88vw; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
+            .hero-down { display:none; }
+        }
         /* Content grid */
         /* Stat tiles below the hero image */
         .hero-stats {
@@ -385,22 +291,6 @@
             .hero-arrow--prev { right:66px; }
             .hero-arrow--next { right:16px; }
         }
-        /* Scroll hint */
-        .hero-scroll {
-            position:absolute; bottom:26px; left:50%; transform:translateX(-50%); z-index:3;
-            display:flex; flex-direction:column; align-items:center; gap:7px;
-            color:rgba(255,255,255,.4); font:500 10px Inter,sans-serif; letter-spacing:.15em; text-transform:uppercase;
-        }
-        .hero-scroll-line {
-            width:1px; height:38px;
-            background:linear-gradient(to bottom, rgba(255,255,255,.5), transparent);
-            animation:scrollPulse 1.9s ease-in-out infinite;
-        }
-        @keyframes scrollPulse {
-            0%,100% { opacity:.5; transform:scaleY(1); }
-            50%      { opacity:1;  transform:scaleY(1.5); }
-        }
-
         /* ── Buttons ─────────────────────────────── */
         .btn {
             display:inline-flex; align-items:center; justify-content:center;
@@ -733,11 +623,8 @@
             .hero-stats     { grid-template-columns:1fr; }
         }
         @media (prefers-reduced-motion: reduce) and (min-width: 99999px) {
-            .hero-ov { animation:none; }
             .partners-track { animation:none; }
             .partner-card { animation:none; }
-            .hero-copy-slide { animation:none; opacity:1; }
-            .hero-copy-slide:not(:first-child) { display:none; }
             .hero-stat { animation:none; }
         }
     </style>
@@ -754,62 +641,34 @@
     {{-- ════════════════════════════════════════
          1 · SLOGAN  - HERO
     ════════════════════════════════════════ --}}
-    <section class="hero" aria-label="{{ $en ? 'Homepage hero' : 'Bannière principale' }}">
+    <section class="hero" data-hero aria-roledescription="carousel" aria-label="{{ $en ? 'Homepage hero' : 'Bannière principale' }}">
 
-        {{-- Slideshow  - images ET vidéos --}}
         <div class="hero-bg" aria-hidden="true">
             @foreach($heroImages as $index => $heroImage)
-                @if(is_array($heroImage) && ($heroImage['type'] ?? 'image') === 'video')
-                    {{-- Slide vidéo (fichier local, YouTube ou Vimeo) --}}
-                    <div class="hero-slide-video" style="background-image:url('{{ $heroImage['url'] ?? '' }}'); background-size:cover; background-position:center;">
-                        @if($heroImage['embed_url'])
-                        <iframe
-                            src="{{ $heroImage['embed_url'] }}"
-                            allow="autoplay; encrypted-media"
-                            title="{{ $heroImage['title'] ?? 'Hero video' }}"
-                            loading="lazy">
-                        </iframe>
-                        @elseif($heroImage['is_local_video'] ?? false)
-                        <video autoplay muted loop playsinline preload="metadata" aria-hidden="true">
-                            <source src="{{ $heroImage['video_url'] ?? $heroImage['url'] }}" type="video/mp4">
-                        </video>
-                        @endif
-                        @if($heroImage['url'])
-                        <div style="position:absolute; inset:0; background:url('{{ $heroImage['url'] }}') center/cover; z-index:-1;"></div>
-                        @endif
-                    </div>
-                @else
-                    {{-- Slide image classique --}}
-                    <div class="hero-slide" data-hero-bg="{{ $heroImage['url'] ?? ($heroImage['image'] ?? '') }}" style="background-size:cover; background-position:center;"></div>
-                @endif
+            <div class="hero-layer {{ $index === 0 ? 'is-active' : '' }}">
+                <div class="hero-layer-img" data-hero-src="{{ $heroImage['url'] }}" @if($index === 0) style="background-image:url('{{ $heroImage['url'] }}')" @endif></div>
+            </div>
             @endforeach
         </div>
         <div class="hero-ov" aria-hidden="true"></div>
+
         <div class="hero-copy">
             @foreach($heroImages as $index => $heroImage)
-            @php
-                $slideDelay = $index * $heroSlotSeconds - $heroFadeSeconds;
-                $words = preg_split('/\s+/u', trim($heroImage['copy'] ?? ''));
-                $lastWord = array_pop($words);
-            @endphp
-            <div class="hero-copy-slide">
+            <div class="hero-copy-slide {{ $index === 0 ? 'is-active' : '' }}" @if($index !== 0) aria-hidden="true" inert @endif>
                 @if(!empty($heroImage['link']))
-                <a class="hero-card" href="{{ $heroImage['link'] }}" aria-label="{{ $heroImage['copy'] }}">
+                <a class="hero-card" href="{{ $heroImage['link'] }}">
                     <span class="hero-card-thumb" style="background-image:url('{{ $heroImage['url'] }}')" aria-hidden="true"></span>
-                    <span class="hero-card-text" aria-hidden="true">
-                        @foreach($words as $w => $word)<span class="hero-word" style="animation-delay:{{ round($slideDelay + $w * .06, 2) }}s">{{ $word }}</span> @endforeach<span class="hero-word hero-word--last" style="animation-delay:{{ round($slideDelay + count($words) * .06, 2) }}s">{{ $lastWord }}<svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
-                    </span>
+                    <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
                 </a>
                 @endif
                 <h2 class="hero-title">
-                    @foreach(($heroImage['lines'] ?? [$heroImage['copy'] ?? '']) as $l => $line)
-                    <span class="hero-line"><span class="hero-line-in" style="animation-delay:{{ round($slideDelay + $l * .12, 2) }}s">{{ $line }}</span></span>
+                    @foreach(($heroImage['lines'] ?? [$heroImage['copy'] ?? '']) as $line)
+                    <span class="hero-line"><span class="hero-line-in">{{ $line }}</span></span>
                     @endforeach
                 </h2>
             </div>
             @endforeach
         </div>
-        <div class="hero-progress" aria-hidden="true"></div>
         <div class="hero-accent" aria-hidden="true"></div>
 
         <button type="button" class="hero-arrow hero-arrow--prev" data-hero-step="-1" aria-label="{{ $en ? 'Previous slide' : 'Diapositive précédente' }}">
@@ -817,6 +676,9 @@
         </button>
         <button type="button" class="hero-arrow hero-arrow--next" data-hero-step="1" aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button type="button" class="hero-down" data-hero-down aria-label="{{ $en ? 'Scroll down' : 'Défiler vers le bas' }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
         </button>
 
     </section>
@@ -1208,93 +1070,213 @@
     <script defer src="{{ asset('js/image-protection.js') }}"></script>
     @endproduction
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const slides = Array.from(document.querySelectorAll('.hero-slide[data-hero-bg]'));
-            slides.forEach(function (slide, index) {
-                window.setTimeout(function () {
-                    const image = new Image();
-                    image.onload = function () {
-                        slide.style.backgroundImage = "url('" + slide.dataset.heroBg + "')";
-                    };
-                    image.src = slide.dataset.heroBg;
-                }, (index + 1) * 1500);
-            });
-        });
-    </script>
-
-    <script>
-        // The slideshow runs on CSS keyframes that share one timeline (each slide
-        // is offset by an animation-delay). The arrows seek every animation to the
-        // target slide; a fading copy of the outgoing image and text keeps the change smooth.
+        // Hero carousel: the next image shows through an organic blob that follows the
+        // pointer; on click (or every few seconds) the blob grows to fill the hero, while
+        // the giant title of the old slide drops out and the new one drops in from above.
         (function () {
-            var slotMs = {{ $heroSlotSeconds * 1000 }};
-            var count = {{ count($heroImages) }};
-            var cycleMs = slotMs * count;
-            var names = ['heroFade', 'heroZoom', 'heroCopy', 'heroLine', 'heroWord', 'heroProgress'];
-            var hero = document.querySelector('.hero');
-            if (!hero || count < 2 || !hero.getAnimations) return;
-            var bg = hero.querySelector('.hero-bg');
-            var copy = hero.querySelector('.hero-copy');
-
-            function heroAnimations() {
-                return hero.getAnimations({ subtree: true }).filter(function (animation) {
-                    return names.indexOf(animation.animationName) !== -1;
+            var hero = document.querySelector('[data-hero]');
+            if (!hero) return;
+            var layers = Array.prototype.slice.call(hero.querySelectorAll('.hero-layer'));
+            var copies = Array.prototype.slice.call(hero.querySelectorAll('.hero-copy-slide'));
+            var count = layers.length;
+            var down = hero.querySelector('[data-hero-down]');
+            if (down) {
+                down.addEventListener('click', function () {
+                    var target = hero.nextElementSibling || hero;
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });
             }
+            if (count < 2) return;
 
-            function mostVisible(selector) {
-                var best = null, bestOpacity = 0;
-                hero.querySelectorAll(selector).forEach(function (el) {
-                    var opacity = parseFloat(getComputedStyle(el).opacity);
-                    if (opacity > bestOpacity) { best = el; bestOpacity = opacity; }
-                });
-                return best;
+            // Like the rest of the page, the carousel keeps its motion when the system asks to
+            // reduce it (otherwise it would look broken); only the zoom on the image is dropped.
+            var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var canPeek = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            var autoplayMs = 7000;
+            var current = 0, busy = false, timer = null;
+            var pointer = { x: 0, y: 0, inside: false };
+            var peek = { x: 0, y: 0, s: 0, target: 0, layer: null };
+
+            function imgOf(layer) { return layer.querySelector('.hero-layer-img'); }
+            function ensureImage(layer) {
+                var img = imgOf(layer);
+                if (!img.style.backgroundImage) img.style.backgroundImage = "url('" + img.dataset.heroSrc + "')";
             }
-
-            function fadeOutCopyOf(el, parent, keyframes, duration) {
-                if (!el) return;
-                var style = getComputedStyle(el);
-                var ghost = el.cloneNode(true);
-                ghost.removeAttribute('data-hero-bg');
-                ghost.style.animation = 'none';
-                ghost.style.opacity = style.opacity;
-                ghost.style.transform = style.transform;
-                ghost.style.filter = style.filter;
-                ghost.style.backgroundImage = style.backgroundImage;
-                ghost.style.zIndex = '2';
-                ghost.style.visibility = 'visible';
-                ghost.querySelectorAll('*').forEach(function (child) { child.style.animation = 'none'; });
-                ghost.setAttribute('aria-hidden', 'true');
-                parent.appendChild(ghost);
-                ghost.animate(keyframes, { duration: duration, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' })
-                    .finished.then(function () { ghost.remove(); });
-            }
-
-            hero.querySelectorAll('[data-hero-step]').forEach(function (button) {
-                button.addEventListener('click', function () {
-                    hero.querySelectorAll('.hero-slide[data-hero-bg]').forEach(function (slide) {
-                        if (!slide.style.backgroundImage) {
-                            slide.style.backgroundImage = "url('" + slide.dataset.heroBg + "')";
-                        }
-                    });
-                    var animations = heroAnimations();
-                    if (!animations.length) return;
-
-                    var elapsed = (animations[0].currentTime || 0) % cycleMs;
-                    var current = Math.floor(elapsed / slotMs);
-                    var target = (current + Number(button.dataset.heroStep) + count) % count;
-
-                    fadeOutCopyOf(mostVisible('.hero-slide, .hero-slide-video'), bg, [{ opacity: 1 }, { opacity: 0 }], 900);
-                    fadeOutCopyOf(mostVisible('.hero-copy-slide'), copy,
-                        [{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: 'translate3d(0,-24px,0)' }], 450);
-
-                    var time = cycleMs * 2 + target * slotMs;
-                    animations.forEach(function (animation) {
-                        animation.currentTime = time;
-                        animation.play();
-                    });
+            // Load the other images once the page has settled
+            window.addEventListener('load', function () {
+                layers.forEach(function (layer, i) {
+                    window.setTimeout(function () {
+                        var probe = new Image();
+                        probe.onload = function () { ensureImage(layer); };
+                        probe.src = imgOf(layer).dataset.heroSrc;
+                    }, 600 * i);
                 });
             });
+
+            function setMask(layer, x, y, s) {
+                layer.style.setProperty('--x', x + 'px');
+                layer.style.setProperty('--y', y + 'px');
+                layer.style.setProperty('--s', Math.max(0, s) + 'px');
+            }
+            function clearMask(layer) {
+                layer.classList.remove('is-next');
+                ['--x', '--y', '--s'].forEach(function (p) { layer.style.removeProperty(p); });
+            }
+            function peekSize() { return Math.max(150, Math.min(hero.clientWidth, hero.clientHeight) * 0.3); }
+
+            // Pointer-following preview of the next image (desktop only)
+            function startPeek() {
+                if (busy) return;
+                var layer = layers[(current + 1) % count];
+                if (peek.layer !== layer) {
+                    if (peek.layer) clearMask(peek.layer);
+                    peek.layer = layer;
+                    peek.s = 0;
+                    peek.x = pointer.x; peek.y = pointer.y;
+                }
+                ensureImage(layer);
+                layer.classList.add('is-next');
+                peek.target = peekSize();
+                hero.classList.add('has-peek');
+            }
+            function stopPeek() {
+                peek.target = 0;
+                hero.classList.remove('has-peek');
+            }
+            function tick() {
+                if (!busy && peek.layer) {
+                    peek.x += (pointer.x - peek.x) * 0.16;
+                    peek.y += (pointer.y - peek.y) * 0.16;
+                    peek.s += (peek.target - peek.s) * 0.12;
+                    if (peek.target === 0 && peek.s < 1) {
+                        clearMask(peek.layer);
+                        peek.layer = null;
+                    } else {
+                        setMask(peek.layer, peek.x, peek.y, peek.s);
+                    }
+                }
+                window.requestAnimationFrame(tick);
+            }
+            if (canPeek) window.requestAnimationFrame(tick);
+
+            function localPoint(event) {
+                var rect = hero.getBoundingClientRect();
+                return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+            }
+            function isControl(target) { return target.closest && target.closest('a, button'); }
+
+            if (canPeek) {
+                hero.addEventListener('pointermove', function (event) {
+                    var p = localPoint(event);
+                    pointer.x = p.x; pointer.y = p.y;
+                    if (!pointer.inside) { pointer.inside = true; peek.x = p.x; peek.y = p.y; }
+                    if (isControl(event.target)) stopPeek(); else startPeek();
+                });
+                hero.addEventListener('pointerleave', function () { pointer.inside = false; stopPeek(); });
+            }
+
+            function easeInOutCubic(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+            function animateCopy(from, to) {
+                var outLines = from.querySelectorAll('.hero-line-in');
+                var inLines = to.querySelectorAll('.hero-line-in');
+                var outCard = from.querySelector('.hero-card');
+                var inCard = to.querySelector('.hero-card');
+                from.classList.remove('is-active');
+                from.classList.add('is-leaving');
+                from.setAttribute('aria-hidden', 'true'); from.inert = true;
+                to.classList.add('is-active');
+                to.removeAttribute('aria-hidden'); to.inert = false;
+                var last = null;
+                Array.prototype.forEach.call(outLines, function (line, i) {
+                    last = line.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(160%)' }],
+                        { duration: 650, delay: i * 70, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' });
+                });
+                if (outCard) outCard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+                var done = function () {
+                    from.classList.remove('is-leaving');
+                    from.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
+                };
+                if (last) last.finished.then(done, done); else done();
+
+                Array.prototype.forEach.call(inLines, function (line, i) {
+                    line.animate([{ transform: 'translateY(-160%)' }, { transform: 'translateY(0)' }],
+                        { duration: 1000, delay: 380 + i * 90, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+                });
+                if (inCard) inCard.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }],
+                    { duration: 500, delay: 700, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+            }
+
+            function go(target, origin) {
+                target = (target + count) % count;
+                if (busy || target === current) return;
+                busy = true;
+                window.clearTimeout(timer);
+                hero.classList.remove('has-peek');
+
+                var from = layers[current];
+                var to = layers[target];
+                var startSize = 0;
+                if (peek.layer === to) {
+                    startSize = peek.s;
+                    origin = { x: peek.x, y: peek.y };
+                } else if (peek.layer) {
+                    clearMask(peek.layer);
+                }
+                peek.layer = null; peek.s = 0; peek.target = 0;
+
+                ensureImage(to);
+                to.classList.add('is-next');
+                var w = hero.clientWidth, h = hero.clientHeight;
+                var reach = Math.max(
+                    Math.hypot(origin.x, origin.y), Math.hypot(w - origin.x, origin.y),
+                    Math.hypot(origin.x, h - origin.y), Math.hypot(w - origin.x, h - origin.y)
+                );
+                var endSize = reach * 3.1;
+                var duration = 1150;
+                if (!reduce) {
+                    imgOf(to).animate([{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }],
+                        { duration: 1600, easing: 'cubic-bezier(.16,1,.3,1)' });
+                }
+                animateCopy(copies[current], copies[target]);
+
+                var start = null;
+                function step(now) {
+                    if (start === null) start = now;
+                    var t = Math.min(1, (now - start) / duration);
+                    setMask(to, origin.x, origin.y, startSize + (endSize - startSize) * easeInOutCubic(t));
+                    if (t < 1) { window.requestAnimationFrame(step); return; }
+                    from.classList.remove('is-active');
+                    to.classList.add('is-active');
+                    clearMask(to);
+                    current = target;
+                    busy = false;
+                    schedule();
+                    if (pointer.inside && canPeek) startPeek();
+                }
+                window.requestAnimationFrame(step);
+            }
+
+            function defaultOrigin() {
+                if (pointer.inside) return { x: pointer.x, y: pointer.y };
+                return { x: hero.clientWidth * 0.72, y: hero.clientHeight * 0.42 };
+            }
+            function schedule() {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(function () {
+                    if (document.hidden || hero.contains(document.activeElement)) { schedule(); return; }
+                    go(current + 1, defaultOrigin());
+                }, autoplayMs);
+            }
+
+            hero.addEventListener('click', function (event) {
+                var step = event.target.closest && event.target.closest('[data-hero-step]');
+                if (step) { go(current + Number(step.dataset.heroStep), event.detail ? localPoint(event) : defaultOrigin()); return; }
+                if (isControl(event.target)) return;
+                go(current + 1, localPoint(event));
+            });
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
+            schedule();
         })();
     </script>
 
