@@ -1075,7 +1075,10 @@
             var autoplayMs = 7000;
             var current = 0, timer = null, visible = true;
             // orb: parked preview; burst: the blob growing after a click
-            var orb = { appear: 0, appearFrom: 0, appearAt: 0 };
+            var orb = { appear: 0, appearFrom: 0, appearAt: 0, x: null, y: null };
+            // On desktop the orb follows the mouse; elsewhere it stays parked top-right
+            var canFollow = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            var pointer = { x: 0, y: 0, inside: false, overControl: false };
             var burst = null;
 
             function imgOf(layer) { return layer.querySelector('.hero-layer-img'); }
@@ -1138,11 +1141,14 @@
                     clip.setAttribute('d', blobPath(burst.x, burst.y, r, t, 0.13 * (1 - p * 0.5)));
                     if (p >= 1) finish(now);
                 } else {
-                    var o = parked();
+                    var o = orbTarget();
+                    if (orb.x === null) { orb.x = o.x; orb.y = o.y; }
+                    orb.x += (o.x - orb.x) * 0.14;
+                    orb.y += (o.y - orb.y) * 0.14;
                     var a = Math.max(0, Math.min(1, (now - orb.appearAt) / 650));
                     var s = orb.appearAt ? easeOutBack(a) : 0;
-                    clip.setAttribute('d', blobPath(o.x, o.y, o.r * s, t, 0.14));
-                    if (orbBtn) orbBtn.style.transform = 'translate(' + o.x.toFixed(1) + 'px,' + o.y.toFixed(1) + 'px)';
+                    clip.setAttribute('d', blobPath(orb.x, orb.y, o.r * s, t, 0.14));
+                    if (orbBtn) orbBtn.style.transform = 'translate(' + orb.x.toFixed(1) + 'px,' + orb.y.toFixed(1) + 'px)';
                 }
                 if (visible || burst) window.requestAnimationFrame(frame);
                 else running = false;
@@ -1218,11 +1224,17 @@
                 to.classList.remove('is-next');
                 current = burst.target;
                 burst = null;
+                orb.x = null;
                 showOrb(now + 250);
                 schedule();
             }
 
-            function orbOrigin() { var o = parked(); return { x: o.x, y: o.y }; }
+            function orbTarget() {
+                var o = parked();
+                if (canFollow && pointer.inside && !pointer.overControl) { o.x = pointer.x; o.y = pointer.y; }
+                return o;
+            }
+            function orbOrigin() { return orb.x === null ? orbTarget() : { x: orb.x, y: orb.y }; }
             function schedule() {
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {
@@ -1240,6 +1252,16 @@
                 var rect = hero.getBoundingClientRect();
                 go(current + 1, { x: event.clientX - rect.left, y: event.clientY - rect.top }, false);
             });
+            if (canFollow) {
+                hero.addEventListener('pointermove', function (event) {
+                    var rect = hero.getBoundingClientRect();
+                    pointer.x = event.clientX - rect.left; pointer.y = event.clientY - rect.top;
+                    pointer.inside = true;
+                    var c = event.target.closest && event.target.closest('a, button');
+                    pointer.overControl = !!c && !c.hasAttribute('data-hero-orb');
+                });
+                hero.addEventListener('pointerleave', function () { pointer.inside = false; });
+            }
             document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
             if ('IntersectionObserver' in window) {
                 new IntersectionObserver(function (entries) {
