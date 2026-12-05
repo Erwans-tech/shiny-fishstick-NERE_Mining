@@ -135,6 +135,12 @@
         .hero-layer.is-active { visibility:visible; z-index:1; }
         .hero-layer.is-next { visibility:visible; z-index:2; clip-path:url(#heroBlobClip); -webkit-clip-path:url(#heroBlobClip); }
         .hero-clip { position:absolute; width:0; height:0; overflow:hidden; }
+        /* Slow drift on the current photo so the hero never feels frozen */
+        .hero-layer.is-active .hero-layer-img { animation:heroDrift 12s cubic-bezier(.25,.1,.25,1) forwards; }
+        @keyframes heroDrift { from { transform:scale(1); } to { transform:scale(1.07); } }
+        /* Thin gold outline that follows the orb */
+        .hero-ring { position:absolute; inset:0; width:100%; height:100%; z-index:3; pointer-events:none; overflow:visible; }
+        .hero-ring path { fill:none; stroke:var(--gold); stroke-width:1.5; stroke-opacity:.9; filter:drop-shadow(0 0 6px rgba(255,194,71,.45)); }
         /* Chevron at the centre of the parked orb (a real button for keyboards) */
         .hero-orb {
             position:absolute; z-index:4; left:0; top:0;
@@ -144,7 +150,8 @@
             opacity:0; transition:opacity .35s ease;
         }
         .hero-orb.is-shown { opacity:1; }
-        .hero-orb svg { width:30px; height:30px; filter:drop-shadow(0 2px 8px rgba(0,0,0,.35)); transition:transform .3s ease; }
+        .hero-orb svg { width:30px; height:30px; filter:drop-shadow(0 2px 8px rgba(0,0,0,.35)); transition:transform .3s ease, color .3s ease; }
+        .hero-orb:hover svg { color:var(--gold); }
         .hero-orb.is-prev svg { transform:rotate(180deg); }
         .hero-orb:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
         .hero { cursor:pointer; }
@@ -161,9 +168,15 @@
                 linear-gradient(to top, rgba(18,4,4,.72) 0%, rgba(18,4,4,.34) 34%, rgba(18,4,4,0) 62%),
                 linear-gradient(to bottom, rgba(18,4,4,.28) 0%, rgba(18,4,4,0) 22%);
         }
+        /* Bottom gold line doubles as the autoplay progress bar */
         .hero-accent {
             position:absolute; bottom:0; left:0; right:0; height:4px; z-index:5;
-            background:linear-gradient(to right, var(--gold), var(--gold2) 60%, transparent 100%);
+            background:rgba(255,194,71,.22); overflow:hidden;
+        }
+        .hero-progress {
+            position:absolute; inset:0; transform-origin:left center; transform:scaleX(0);
+            background:linear-gradient(to right, var(--gold2), var(--gold));
+            box-shadow:0 0 12px rgba(255,194,71,.6);
         }
         /* Text layer: one per slide, only the current one is shown */
         .hero-copy { position:absolute; inset:0; z-index:4; color:#fff; pointer-events:none; }
@@ -184,19 +197,31 @@
             position:absolute; right:3.4vw;
             bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 1.08);
             display:flex; align-items:center; gap:18px;
-            width:min(30em, 40vw); min-height:clamp(84px, 7vw, 112px); box-sizing:border-box;
-            padding:14px 22px 14px 14px; border-radius:18px;
-            background:rgba(58,12,12,.58); border:1px solid rgba(255,194,71,.45);
-            border-left:4px solid var(--gold);
-            backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-            box-shadow:0 14px 34px rgba(0,0,0,.28);
-            color:#fff; text-decoration:none; pointer-events:auto;
-            font:500 clamp(17px, 1.45vw, 24px)/1.3 'Hanken Grotesk',Inter,sans-serif;
-            transition:background .3s ease, border-color .3s ease;
+            width:min(34em, 46vw); min-height:clamp(104px, 8.6vw, 140px); box-sizing:border-box;
+            padding:18px 28px 18px 18px; gap:22px; border-radius:20px;
+            background:linear-gradient(120deg, rgba(58,12,12,.72), rgba(58,12,12,.5) 60%, rgba(255,194,71,.12));
+            border:1px solid rgba(255,194,71,.4);
+            backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+            box-shadow:0 18px 40px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,194,71,.18);
+            color:#fff; text-decoration:none; pointer-events:auto; overflow:hidden;
+            font:500 clamp(19px, 1.75vw, 29px)/1.25 'Hanken Grotesk',Inter,sans-serif;
+            transition:background .35s ease, border-color .35s ease, transform .35s cubic-bezier(.16,1,.3,1);
         }
-        .hero-card:hover, .hero-card:focus-visible { background:rgba(215,47,47,.82); border-color:var(--gold); }
+        /* Gold sheen that sweeps across the card on hover */
+        .hero-card::after {
+            content:''; position:absolute; top:0; bottom:0; left:-60%; width:50%; pointer-events:none;
+            background:linear-gradient(100deg, transparent, rgba(255,194,71,.22), transparent);
+            transform:skewX(-18deg); transition:left .8s cubic-bezier(.16,1,.3,1);
+        }
+        .hero-card:hover::after, .hero-card:focus-visible::after { left:120%; }
+        .hero-card:hover, .hero-card:focus-visible { border-color:var(--gold); transform:translateY(-3px); }
+        .hero-card-kicker {
+            display:block; margin-bottom:6px;
+            font:600 clamp(11px, .8vw, 13px)/1 Inter,sans-serif; letter-spacing:.22em; color:var(--gold);
+        }
+        .hero-card-kicker::after { content:''; display:inline-block; width:28px; height:1px; margin-left:10px; vertical-align:middle; background:currentColor; opacity:.7; }
         .hero-card-thumb {
-            flex:0 0 auto; width:clamp(58px, 4.8vw, 80px); aspect-ratio:1; border-radius:50%;
+            flex:0 0 auto; width:clamp(72px, 6vw, 104px); aspect-ratio:1; border-radius:50%;
             background:#2a0b0b center/cover no-repeat;
             box-shadow:0 0 0 2px rgba(255,194,71,.85), 0 8px 24px rgba(0,0,0,.35);
             transition:transform .4s cubic-bezier(.16,1,.3,1);
@@ -214,7 +239,8 @@
         .hero-down svg { width:34px; height:34px; transition:transform .3s ease; }
         .hero-down:hover svg, .hero-down:focus-visible svg { transform:translateY(5px); }
         @media (max-width:900px) {
-            .hero-card { left:4vw; right:4vw; width:auto; min-height:0; padding:10px 16px 10px 10px; gap:14px; font-size:16px; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
+            .hero-card { left:4vw; right:4vw; width:auto; min-height:0; padding:12px 18px 12px 12px; gap:14px; font-size:18px; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
+            .hero-card-thumb { width:60px; }
             .hero-down { display:none; }
         }
         /* Content grid */
@@ -650,7 +676,7 @@
                 @if(!empty($heroImage['link']))
                 <a class="hero-card" href="{{ $heroImage['link'] }}">
                     <span class="hero-card-thumb" style="background-image:url('{{ $heroImage['url'] }}')" aria-hidden="true"></span>
-                    <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
+                    <span><span class="hero-card-kicker">{{ sprintf('%02d', $index + 1) }} / {{ sprintf('%02d', count($heroImages)) }}</span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
                 </a>
                 @endif
                 <h2 class="hero-title">
@@ -661,9 +687,10 @@
             </div>
             @endforeach
         </div>
-        <div class="hero-accent" aria-hidden="true"></div>
+        <div class="hero-accent" aria-hidden="true"><div class="hero-progress" data-hero-progress></div></div>
 
         <svg class="hero-clip" aria-hidden="true" focusable="false"><clipPath id="heroBlobClip" clipPathUnits="userSpaceOnUse"><path d="M0 0Z"/></clipPath></svg>
+        <svg class="hero-ring" data-hero-ring aria-hidden="true" focusable="false"><path d="M0 0Z"/></svg>
         <button type="button" class="hero-orb" data-hero-orb aria-label="{{ $en ? 'Next slide' : 'Diapositive suivante' }}" data-label-next="{{ $en ? 'Next slide' : 'Diapositive suivante' }}" data-label-prev="{{ $en ? 'Previous slide' : 'Diapositive précédente' }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
@@ -1078,6 +1105,9 @@
             }
             var orbBtn = hero.querySelector('[data-hero-orb]');
             var clip = document.querySelector('#heroBlobClip path');
+            var ring = hero.querySelector('[data-hero-ring] path');
+            var bar = hero.querySelector('[data-hero-progress]');
+            var timerStart = 0, lastNow = 0;
             if (count < 2 || !clip) { if (orbBtn) orbBtn.hidden = true; return; }
 
             var autoplayMs = 7000;
@@ -1165,7 +1195,9 @@
                     // stays small for a moment, then accelerates out (measured on patreon.com)
                     var p = Math.max(0, Math.min(1, (e - burst.hold) / burst.grow));
                     var r = burst.r0 + (burst.r1 - burst.r0) * Math.pow(p, 2.4);
-                    clip.setAttribute('d', blobPath(burst.x, burst.y, r, t, 0.13 * (1 - p * 0.5)));
+                    var bd = blobPath(burst.x, burst.y, r, t, 0.13 * (1 - p * 0.5));
+                    clip.setAttribute('d', bd);
+                    if (ring) { ring.setAttribute('d', bd); ring.style.opacity = String(1 - p); }
                     if (p >= 1) finish(now);
                 } else {
                     var o = orbTarget();
@@ -1175,11 +1207,19 @@
                     orb.y += (o.y - orb.y) * 0.14;
                     var a = Math.max(0, Math.min(1, (now - orb.appearAt) / 650));
                     var s = orb.appearAt ? easeOutBack(a) : 0;
-                    clip.setAttribute('d', blobPath(orb.x, orb.y, o.r * s, t, 0.14));
+                    var od = blobPath(orb.x, orb.y, o.r * s, t, 0.14);
+                    clip.setAttribute('d', od);
+                    if (ring) { ring.setAttribute('d', od); ring.style.opacity = String(Math.min(1, s)); }
+                    // Autoplay clock: frozen while the visitor is on the hero
+                    if (paused()) timerStart += now - (lastNow || now);
+                    var prog = Math.min(1, (now - timerStart) / autoplayMs);
+                    if (bar) bar.style.transform = 'scaleX(' + prog.toFixed(4) + ')';
+                    if (prog >= 1) go(current + 1, orbOrigin(), true);
                     if (orbBtn) orbBtn.style.transform = 'translate(' + orb.x.toFixed(1) + 'px,' + orb.y.toFixed(1) + 'px)';
                 }
+                lastNow = now;
                 if (visible || burst) window.requestAnimationFrame(frame);
-                else running = false;
+                else { running = false; lastNow = 0; }
             }
             var running = false;
             function run() { if (!running) { running = true; window.requestAnimationFrame(frame); } }
@@ -1202,13 +1242,26 @@
                     anims.push(line.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(160%)' }],
                         { duration: 380, delay: 620 + (outLines.length - 1 - i) * 220, easing: 'cubic-bezier(.55,0,.9,.4)', fill: 'both' }));
                 });
-                if (outCard) anims.push(outCard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 600, fill: 'both' }));
+                if (outCard) anims.push(outCard.animate(
+                    [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: 'translateX(-24px)' }],
+                    { duration: 320, delay: 560, easing: 'cubic-bezier(.55,0,.9,.4)', fill: 'both' }));
                 Array.prototype.forEach.call(inLines, function (line, i) {
-                    line.animate([{ transform: 'translateY(-160%)' }, { transform: 'translateY(0)' }],
-                        { duration: 480, delay: 620 + n * 180 + (inLines.length - 1 - i) * 220, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+                    line.animate([{ transform: 'translateY(-160%) rotate(-4deg)' }, { transform: 'translateY(0) rotate(0)' }],
+                        { duration: 620, delay: 620 + n * 180 + (inLines.length - 1 - i) * 220, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
                 });
-                if (inCard) inCard.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }],
-                    { duration: 400, delay: 1000, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+                // New card: slides in, then the thumbnail pops and the text rises, one after the other
+                if (inCard) {
+                    var ease = 'cubic-bezier(.16,1,.3,1)';
+                    inCard.animate([{ opacity: 0, transform: 'translateX(36px)' }, { opacity: 1, transform: 'translateX(0)' }],
+                        { duration: 700, delay: 950, easing: ease, fill: 'backwards' });
+                    var thumb = inCard.querySelector('.hero-card-thumb');
+                    if (thumb) thumb.animate([{ transform: 'scale(.4) rotate(-25deg)', opacity: 0 }, { transform: 'scale(1) rotate(0)', opacity: 1 }],
+                        { duration: 750, delay: 1050, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+                    Array.prototype.forEach.call(inCard.querySelectorAll('.hero-card-kicker, .hero-card-text, svg'), function (el, i) {
+                        el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
+                            { duration: 600, delay: 1120 + i * 90, easing: ease, fill: 'backwards' });
+                    });
+                }
 
                 Promise.all(anims.map(function (a) { return a.finished; })).then(function () {
                     from.classList.remove('is-leaving');
@@ -1219,8 +1272,8 @@
             function go(target, origin, fromOrb) {
                 target = (target + count) % count;
                 if (burst || target === current) return;
-                window.clearTimeout(timer);
                 if (orbBtn) orbBtn.classList.remove('is-shown');
+                if (bar) bar.style.transform = 'scaleX(0)';
 
                 layers.forEach(function (l) { if (l !== layers[target]) l.classList.remove('is-next'); });
                 var to = layers[target];
@@ -1263,13 +1316,8 @@
                 return o;
             }
             function orbOrigin() { return orb.x === null ? orbTarget() : { x: orb.x, y: orb.y }; }
-            function schedule() {
-                window.clearTimeout(timer);
-                timer = window.setTimeout(function () {
-                    if (document.hidden || !visible || pointer.inside || hero.contains(document.activeElement)) { schedule(); return; }
-                    go(current + 1, orbOrigin(), true);
-                }, autoplayMs);
-            }
+            function paused() { return document.hidden || pointer.inside || hero.contains(document.activeElement); }
+            function schedule() { timerStart = performance.now(); }
 
             hero.addEventListener('click', function (event) {
                 if (event.target.closest && event.target.closest('[data-hero-orb]')) {
