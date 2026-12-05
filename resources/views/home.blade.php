@@ -69,7 +69,7 @@
     {!! \App\Helpers\OpenGraphHelper::render('home', $loc, $en ? 'Néré Mining, Burkinabe gold mining group committed to responsible mining at Karma.' : 'Néré Mining, groupe aurifère burkinabè engagé pour une mine responsable à Karma.') !!}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Hanken+Grotesk:wght@300;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/chrome.css') }}?v={{ filemtime(public_path('css/chrome.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/album-carousel.css') }}?v={{ filemtime(public_path('css/album-carousel.css')) }}">
     @production
@@ -172,24 +172,31 @@
         .hero-title {
             position:absolute; left:0; right:0; bottom:var(--hero-pad-b); margin:0;
             padding:0 3vw;
-            font-family:Inter,sans-serif; font-weight:300; font-size:var(--hero-fs);
-            line-height:.95; letter-spacing:-.055em; color:#fff;
+            font-family:'Hanken Grotesk',Inter,sans-serif; font-weight:300; font-size:var(--hero-fs);
+            line-height:.95; letter-spacing:-.045em; color:#fff;
         }
         .hero-line { display:block; overflow:hidden; padding:.04em .05em .12em; margin-bottom:-.14em; }
         .hero-line:nth-child(even) { text-align:right; }
         .hero-line-in { display:inline-block; will-change:transform; }
-        /* Small linked card, on the right at the height of the first line */
+        /* Linked description card, on the right at the height of the first line.
+           Same look on every slide, in Néré colours: dark red glass, gold edge and arrow. */
         .hero-card {
             position:absolute; right:3.4vw;
-            bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 1.02);
-            display:flex; align-items:center; gap:16px;
-            width:min(23em, 34vw);
+            bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 1.08);
+            display:flex; align-items:center; gap:18px;
+            width:min(30em, 40vw); min-height:clamp(84px, 7vw, 112px); box-sizing:border-box;
+            padding:14px 22px 14px 14px; border-radius:18px;
+            background:rgba(58,12,12,.58); border:1px solid rgba(255,194,71,.45);
+            border-left:4px solid var(--gold);
+            backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+            box-shadow:0 14px 34px rgba(0,0,0,.28);
             color:#fff; text-decoration:none; pointer-events:auto;
-            font:600 clamp(14px, 1.05vw, 17px)/1.3 Inter,sans-serif;
-            text-shadow:0 2px 12px rgba(0,0,0,.45);
+            font:500 clamp(17px, 1.45vw, 24px)/1.3 'Hanken Grotesk',Inter,sans-serif;
+            transition:background .3s ease, border-color .3s ease;
         }
+        .hero-card:hover, .hero-card:focus-visible { background:rgba(215,47,47,.82); border-color:var(--gold); }
         .hero-card-thumb {
-            flex:0 0 auto; width:clamp(54px, 4.4vw, 72px); aspect-ratio:1; border-radius:50%;
+            flex:0 0 auto; width:clamp(58px, 4.8vw, 80px); aspect-ratio:1; border-radius:50%;
             background:#2a0b0b center/cover no-repeat;
             box-shadow:0 0 0 2px rgba(255,194,71,.85), 0 8px 24px rgba(0,0,0,.35);
             transition:transform .4s cubic-bezier(.16,1,.3,1);
@@ -207,7 +214,7 @@
         .hero-down svg { width:34px; height:34px; transition:transform .3s ease; }
         .hero-down:hover svg, .hero-down:focus-visible svg { transform:translateY(5px); }
         @media (max-width:900px) {
-            .hero-card { left:4vw; right:auto; width:auto; max-width:88vw; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
+            .hero-card { left:4vw; right:4vw; width:auto; min-height:0; padding:10px 16px 10px 10px; gap:14px; font-size:16px; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
             .hero-down { display:none; }
         }
         /* Content grid */
