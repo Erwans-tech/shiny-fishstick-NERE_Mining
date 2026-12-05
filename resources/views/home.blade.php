@@ -215,11 +215,6 @@
         }
         .hero-card:hover::after, .hero-card:focus-visible::after { left:120%; }
         .hero-card:hover, .hero-card:focus-visible { border-color:var(--gold); transform:translateY(-3px); }
-        .hero-card-kicker {
-            display:block; margin-bottom:6px;
-            font:600 clamp(11px, .8vw, 13px)/1 Inter,sans-serif; letter-spacing:.22em; color:var(--gold);
-        }
-        .hero-card-kicker::after { content:''; display:inline-block; width:28px; height:1px; margin-left:10px; vertical-align:middle; background:currentColor; opacity:.7; }
         .hero-card-thumb {
             flex:0 0 auto; width:clamp(72px, 6vw, 104px); aspect-ratio:1; border-radius:50%;
             background:#2a0b0b center/cover no-repeat;
@@ -676,7 +671,7 @@
                 @if(!empty($heroImage['link']))
                 <a class="hero-card" href="{{ $heroImage['link'] }}">
                     <span class="hero-card-thumb" style="background-image:url('{{ $heroImage['url'] }}')" aria-hidden="true"></span>
-                    <span><span class="hero-card-kicker">{{ sprintf('%02d', $index + 1) }} / {{ sprintf('%02d', count($heroImages)) }}</span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
+                    <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
                 </a>
                 @endif
                 <h2 class="hero-title">
@@ -1257,7 +1252,7 @@
                     var thumb = inCard.querySelector('.hero-card-thumb');
                     if (thumb) thumb.animate([{ transform: 'scale(.4) rotate(-25deg)', opacity: 0 }, { transform: 'scale(1) rotate(0)', opacity: 1 }],
                         { duration: 750, delay: 1050, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
-                    Array.prototype.forEach.call(inCard.querySelectorAll('.hero-card-kicker, .hero-card-text, svg'), function (el, i) {
+                    Array.prototype.forEach.call(inCard.querySelectorAll('.hero-card-text, svg'), function (el, i) {
                         el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'translateY(0)' }],
                             { duration: 600, delay: 1120 + i * 90, easing: ease, fill: 'backwards' });
                     });
