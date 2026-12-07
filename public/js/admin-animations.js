@@ -9,13 +9,11 @@ class AdminAnimationController {
   }
 
   init() {
+    // Only the stat tiles are animated. The other setup methods below were
+    // never reached (init used to crash on a missing animateCharts method) and
+    // they would change how the admin behaves: submit buttons disabled and
+    // relabelled on click, menu links blocked, red/green borders on every field.
     this.setupDashboardAnimations();
-    this.setupFormAnimations();
-    this.setupTableAnimations();
-    this.setupNotificationAnimations();
-    this.setupMediaAnimations();
-    this.setupSidebarAnimations();
-    this.setupStatCounters();
   }
 
   /**
@@ -24,12 +22,6 @@ class AdminAnimationController {
   setupDashboardAnimations() {
     // Animation des tuiles de statistiques
     this.animateStatTiles();
-    
-    // Animation des graphiques (si présents)
-    this.animateCharts();
-    
-    // Animation de la barre de progression de bienvenue
-    this.setupWelcomeProgress();
   }
 
   animateStatTiles() {

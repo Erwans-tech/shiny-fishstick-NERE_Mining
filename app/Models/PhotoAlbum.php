@@ -79,15 +79,16 @@ class PhotoAlbum extends Model
     /**
      * Compter le nombre de photos dans l'album
      */
-    public function getPhotoCountAttribute(): int
+    public function getPhotoCountAttribute($value): int
     {
-        // Si la relation est déjà chargée, utiliser ça
-        if ($this->relationLoaded('publishedMedia')) {
-            return $this->publishedMedia->count();
+        // A count already computed by the caller wins
+        if ($value !== null) {
+            return (int) $value;
         }
-        
-        // Sinon faire une requête count
-        return $this->publishedMedia()->count();
+
+        // Always ask the database: a loaded publishedMedia relation may be
+        // limited to a few preview images (the home page loads only 4).
+        return $this->publishedMedia()->where('type', 'image')->count();
     }
 
     /**

@@ -77,7 +77,8 @@ $homeHandler = function (string $locale) {
                 ->find($featuredAlbumId);
             
             if ($featuredAlbum && $featuredAlbum->publishedMedia->isNotEmpty()) {
-                $featuredAlbum->photo_count = $featuredAlbum->publishedMedia->count();
+                // Count every published image, not just the 4 loaded for the preview
+                $featuredAlbum->photo_count = $featuredAlbum->publishedMedia()->where('type', 'image')->count();
                 $featuredAlbum->preview_images = $featuredAlbum->publishedMedia->where('type', 'image')->take(4);
             } else {
                 $featuredAlbum = null;
