@@ -13,7 +13,7 @@
             'caption' => null,
             'kicker' => 'Néré Mining',
             'copy' => $en ? 'A mining company rooted in the national economy' : 'Une entreprise minière à ancrage national',
-            'lines' => $en ? ['Gold with', 'lasting value'] : ['L’or d’une', 'valeur durable'],
+            'lines' => $en ? ['Burkinabè gold group:', 'Néré Mining'] : ['Groupe aurifère burkinabè :', 'Néré Mining'],
             'link' => route($en ? 'english.company' : 'company'),
         ],
         [
@@ -37,7 +37,7 @@
             'caption' => null,
             'kicker' => 'Néré Mining',
             'copy' => $en ? 'Exploration activities and a development portfolio' : 'Des activités d\'exploration et un portefeuille en développement',
-            'lines' => [],
+            'lines' => $en ? ['A portfolio', 'in development'] : ['Un portefeuille', 'en développement'],
             'link' => route($en ? 'english.projects' : 'projects'),
         ],
         [
