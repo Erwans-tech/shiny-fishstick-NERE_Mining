@@ -66,54 +66,63 @@ class AdminMediaController extends Controller
     }
 
     /**
-     * Upload multiple d'images
+     * Bulk image upload. The admin page sends the images in small batches (see
+     * admin/media/bulk-upload.blade.php) so hundreds of images stay under the
+     * server limits; each image is checked on its own, so one bad file never
+     * blocks the others. JSON for the batched page, redirect for a plain form.
      */
     public function storeBulk(Request $request)
     {
-        // Name each rejected image by its file name so the admin knows which one to fix
-        $names = [];
-        foreach ((array) $request->file('files', []) as $i => $file) {
-            $names["files.$i"] = '« ' . ($file?->getClientOriginalName() ?? 'image ' . ($i + 1)) . ' »';
-        }
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+        $base = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'files' => ['required', 'array', 'min:1', 'max:50'],
-            'files.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'placement' => ['required', 'in:gallery,homepage_slideshow'],
         ], [
-            'files.*.uploaded' => 'L’image :attribute n’a pas pu être reçue par le serveur. Réessayez avec moins d’images à la fois.',
-            'files.*.image' => 'Le fichier :attribute n’est pas une image lisible.',
-            'files.*.mimes' => 'Le fichier :attribute doit être au format JPG, PNG ou WebP.',
-            'files.*.max' => 'L’image :attribute dépasse 10 Mo.',
+            'files.required' => 'Aucune image reçue.',
             'files.max' => 'Maximum 50 images par envoi.',
-        ], $names);
-        if ($validator->fails()) {
-            \Illuminate\Support\Facades\Log::warning('Upload multiple refusé', ['errors' => $validator->errors()->all()]);
-            return redirect()->back()->withErrors($validator)->withInput($request->except('files'));
+        ]);
+        if ($base->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json(['uploaded' => 0, 'rejected' => [], 'errors' => $base->errors()->all()], 422);
+            }
+            return redirect()->back()->withErrors($base)->withInput($request->except('files'));
         }
 
-        // Valider album_id seulement si la table existe
         $albumId = null;
         if ($request->filled('album_id')) {
             try {
-                $album = \App\Models\PhotoAlbum::find($request->input('album_id'));
-                if ($album) {
-                    $albumId = $album->id;
-                }
+                $albumId = \App\Models\PhotoAlbum::find($request->input('album_id'))?->id;
             } catch (\Exception $e) {
                 // Table photo_albums pas encore migrée
             }
         }
 
         $uploaded = 0;
+        $rejected = [];
         $errors = [];
 
-        foreach ($request->file('files') as $index => $file) {
+        foreach ((array) $request->file('files', []) as $i => $file) {
+            $name = $file?->getClientOriginalName() ?? 'image ' . ($i + 1);
+            $check = \Illuminate\Support\Facades\Validator::make(['file' => $file], [
+                'file' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            ], [
+                'file.required' => 'L’image :attribute n’a pas été reçue.',
+                'file.uploaded' => 'L’image :attribute n’a pas pu être reçue par le serveur.',
+                'file.image' => 'Le fichier :attribute n’est pas une image lisible.',
+                'file.mimes' => 'Le fichier :attribute doit être au format JPG, PNG ou WebP.',
+                'file.max' => 'L’image :attribute dépasse 10 Mo.',
+            ], ['file' => '« ' . $name . ' »']);
+
+            if ($check->fails()) {
+                $rejected[] = $name;
+                $errors[] = $check->errors()->first('file');
+                continue;
+            }
+
             try {
                 $filePath = $file->store('media', config('filesystems.default'));
-                $fileName = $file->getClientOriginalName();
-                
+
                 MediaAsset::create([
-                    'title' => pathinfo($fileName, PATHINFO_FILENAME),
+                    'title' => pathinfo($name, PATHINFO_FILENAME),
                     'type' => 'image',
                     'placement' => $request->input('placement'),
                     'album_id' => $albumId,
@@ -121,22 +130,31 @@ class AdminMediaController extends Controller
                     'is_published' => $request->boolean('is_published', true),
                     'sort_order' => 0,
                 ]);
-                
+
                 $uploaded++;
             } catch (\Exception $e) {
-                $errors[] = "Erreur pour {$file->getClientOriginalName()}: " . $e->getMessage();
+                $rejected[] = $name;
+                $errors[] = "Erreur pour « {$name} » : " . $e->getMessage();
             }
+        }
+
+        if ($errors) {
+            \Illuminate\Support\Facades\Log::warning('Upload multiple : images refusées', ['errors' => $errors]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['uploaded' => $uploaded, 'rejected' => $rejected, 'errors' => $errors]);
         }
 
         if ($uploaded > 0) {
             $message = "{$uploaded} image(s) ajoutée(s) avec succès.";
-            if (count($errors) > 0) {
-                $message .= " " . count($errors) . " erreur(s).";
+            if ($errors) {
+                $message .= ' ' . count($errors) . ' image(s) refusée(s).';
             }
-            return redirect()->route('admin.media.index')->with('success', $message);
+            return redirect()->route('admin.media.index')->with('success', $message)->withErrors($errors);
         }
 
-        return redirect()->back()->withErrors($errors)->withInput();
+        return redirect()->back()->withErrors($errors)->withInput($request->except('files'));
     }
 
     public function store(Request $request)

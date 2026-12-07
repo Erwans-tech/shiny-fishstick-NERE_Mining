@@ -51,14 +51,28 @@ class ProductionValidationErrorsTest extends TestCase
             UploadedFile::fake()->create('&-23.jpg', 12000, 'image/jpeg'), // over 10 MB
         ];
 
-        $this->withSession([
+        $session = [
             'admin_logged_in' => true, 'admin_id' => $admin->id,
             'admin_role' => 'admin', 'admin_session_renewed' => true,
-        ])->from('https://localhost/gestion-nm/media/upload-multiple')
-            ->post('https://localhost/gestion-nm/media/upload-multiple', ['files' => $files, 'placement' => 'gallery'])
-            ->assertRedirect('https://localhost/gestion-nm/media/upload-multiple')
-            ->assertSessionHasErrors('files.1');
+        ];
 
-        $this->assertStringContainsString('&-23.jpg', session('errors')->first('files.1'));
+        // Plain form: the good image is kept, the refused one is named
+        $this->withSession($session)
+            ->from('https://localhost/gestion-nm/media/upload-multiple')
+            ->post('https://localhost/gestion-nm/media/upload-multiple', ['files' => $files, 'placement' => 'gallery'])
+            ->assertRedirect(route('admin.media.index'))
+            ->assertSessionHas('success');
+        $this->assertStringContainsString('&-23.jpg', implode(' ', session('errors')->all()));
+        $this->assertSame(1, \App\Models\MediaAsset::count());
+
+        // Batched page (JSON): same per-image answer
+        $this->withSession($session)
+            ->postJson('https://localhost/gestion-nm/media/upload-multiple', [
+                'files' => [UploadedFile::fake()->image('ok.jpg', 400, 300), UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')],
+                'placement' => 'gallery',
+            ])
+            ->assertOk()
+            ->assertJson(['uploaded' => 1, 'rejected' => ['notes.pdf']]);
+        $this->assertSame(2, \App\Models\MediaAsset::count());
     }
 }

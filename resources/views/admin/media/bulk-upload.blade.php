@@ -127,7 +127,7 @@
     }
 </style>
 
-<form method="POST" action="{{ route('admin.media.bulk.store') }}" enctype="multipart/form-data" id="bulk-upload-form">
+<form method="POST" action="{{ route('admin.media.bulk.store') }}" enctype="multipart/form-data" id="bulk-upload-form" data-no-upload-progress>
     @csrf
     
     <div class="card">
@@ -148,7 +148,7 @@
                 
                 <div class="upload-icon">📸</div>
                 <div class="upload-text">Glissez vos images ici</div>
-                <div class="upload-hint">ou cliquez pour sélectionner (JPG, PNG, WebP • Max 10MB par image • Max 50 images)</div>
+                <div class="upload-hint">ou cliquez pour sélectionner (JPG, PNG, WebP • Max 10 Mo par image • Jusqu’à 250 images, envoyées par lots de 10)</div>
             </div>
 
             <!-- Preview Grid -->
@@ -170,6 +170,8 @@
             <div class="progress-bar" id="progress-bar">
                 <div class="progress-fill" id="progress-fill"></div>
             </div>
+            <p id="upload-status" role="status" aria-live="polite" style="margin:10px 0 0;font-size:14px;color:var(--muted);"></p>
+            <div id="upload-report" class="alert alert-error" style="display:none;margin-top:12px;"></div>
 
             <!-- Options -->
             <div class="form-grid" style="margin-top: 32px;">
@@ -209,7 +211,7 @@
 
                 <div class="form-actions full">
                     <button type="submit" class="btn btn-primary" id="submit-btn" disabled>
-                        ⬆️ Uploader <span id="btn-count"></span>
+                        ⬆️ <span id="btn-label">Uploader</span> <span id="btn-count"></span>
                     </button>
                     <a href="{{ route('admin.media.index') }}" class="btn btn-ghost">Annuler</a>
                 </div>
@@ -219,8 +221,16 @@
 </form>
 
 <script>
+// Images are sent in batches of BATCH_SIZE, one request after the other, so hundreds
+// of images stay under the server's per-request limits and one refused image never
+// blocks the rest. The server answers each batch in JSON (AdminMediaController@storeBulk).
 (function() {
     'use strict';
+
+    const MAX_FILES = 250;
+    const BATCH_SIZE = 10;
+    const MAX_BYTES = 10 * 1024 * 1024;
+    const TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
     const uploadZone = document.getElementById('upload-zone');
     const fileInput = document.getElementById('file-input');
@@ -230,157 +240,186 @@
     const totalSizeEl = document.getElementById('total-size');
     const submitBtn = document.getElementById('submit-btn');
     const btnCount = document.getElementById('btn-count');
+    const btnLabel = document.getElementById('btn-label');
     const form = document.getElementById('bulk-upload-form');
     const progressBar = document.getElementById('progress-bar');
     const progressFill = document.getElementById('progress-fill');
+    const statusEl = document.getElementById('upload-status');
+    const reportEl = document.getElementById('upload-report');
 
     let selectedFiles = [];
+    let busy = false;
 
-    // Click to select files
-    uploadZone.addEventListener('click', () => fileInput.click());
-
-    // File input change
+    uploadZone.addEventListener('click', () => { if (!busy) fileInput.click(); });
     fileInput.addEventListener('change', (e) => {
         handleFiles(Array.from(e.target.files));
+        fileInput.value = '';
     });
-
-    // Drag and drop
-    uploadZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadZone.classList.add('drag-over');
-    });
-
-    uploadZone.addEventListener('dragleave', () => {
-        uploadZone.classList.remove('drag-over');
-    });
-
+    uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
     uploadZone.addEventListener('drop', (e) => {
         e.preventDefault();
         uploadZone.classList.remove('drag-over');
-        
-        const files = Array.from(e.dataTransfer.files).filter(file => 
-            file.type.startsWith('image/')
-        );
-        
-        handleFiles(files);
+        if (!busy) handleFiles(Array.from(e.dataTransfer.files));
     });
 
     function handleFiles(files) {
-        if (files.length === 0) return;
-
-        // Limit to 50 files
-        if (selectedFiles.length + files.length > 50) {
-            alert('Maximum 50 images autorisées');
-            return;
-        }
-
+        if (!files.length) return;
+        const refused = [];
         files.forEach(file => {
-            // Validate size (10MB)
-            if (file.size > 10 * 1024 * 1024) {
-                alert(`${file.name} est trop volumineux (max 10MB)`);
-                return;
-            }
-
-            // Validate type
-            if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type)) {
-                alert(`${file.name} n'est pas un format supporté`);
-                return;
-            }
-
+            if (selectedFiles.length >= MAX_FILES) { refused.push(`${file.name} : limite de ${MAX_FILES} images atteinte`); return; }
+            if (!TYPES.includes(file.type)) { refused.push(`${file.name} : format non supporté (JPG, PNG ou WebP)`); return; }
+            if (file.size > MAX_BYTES) { refused.push(`${file.name} : plus de 10 Mo`); return; }
+            if (selectedFiles.some(f => f.name === file.name && f.size === file.size)) return;
             selectedFiles.push(file);
             addPreview(file);
         });
-
-        updateSummary();
-        updateSubmitButton();
+        if (refused.length) {
+            alert('Images ignorées :\n' + refused.slice(0, 15).join('\n') + (refused.length > 15 ? `\n… et ${refused.length - 15} autre(s)` : ''));
+        }
+        refresh();
     }
 
+    // Object URLs instead of base64 copies: hundreds of photos stay light in memory
     function addPreview(file) {
-        const reader = new FileReader();
-        
-        reader.onload = (e) => {
-            const div = document.createElement('div');
-            div.className = 'preview-item';
-            div.dataset.fileName = file.name;
-            
-            div.innerHTML = `
-                <img src="${e.target.result}" alt="${file.name}" class="preview-img">
-                <button type="button" class="preview-remove" onclick="removeFile('${file.name}')">×</button>
-                <div class="preview-name" title="${file.name}">${file.name}</div>
-            `;
-            
-            previewGrid.appendChild(div);
-            previewGrid.style.display = 'grid';
-        };
-        
-        reader.readAsDataURL(file);
+        const div = document.createElement('div');
+        div.className = 'preview-item';
+        const img = document.createElement('img');
+        img.className = 'preview-img';
+        img.alt = file.name;
+        img.loading = 'lazy';
+        img.src = URL.createObjectURL(file);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'preview-remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Retirer ' + file.name);
+        remove.addEventListener('click', (e) => { e.stopPropagation(); if (!busy) removeFile(file); });
+        const name = document.createElement('div');
+        name.className = 'preview-name';
+        name.title = file.name;
+        name.textContent = file.name;
+        div.append(img, remove, name);
+        file._preview = div;
+        previewGrid.appendChild(div);
+        previewGrid.style.display = 'grid';
     }
 
-    window.removeFile = function(fileName) {
-        selectedFiles = selectedFiles.filter(f => f.name !== fileName);
-        
-        const preview = previewGrid.querySelector(`[data-file-name="${fileName}"]`);
-        if (preview) preview.remove();
-        
-        if (selectedFiles.length === 0) {
-            previewGrid.style.display = 'none';
-            uploadSummary.style.display = 'none';
+    function removeFile(file) {
+        selectedFiles = selectedFiles.filter(f => f !== file);
+        if (file._preview) {
+            URL.revokeObjectURL(file._preview.querySelector('img').src);
+            file._preview.remove();
         }
-        
-        updateSummary();
-        updateSubmitButton();
-        
-        // Update file input
-        const dt = new DataTransfer();
-        selectedFiles.forEach(file => dt.items.add(file));
-        fileInput.files = dt.files;
-    };
+        refresh();
+    }
 
-    function updateSummary() {
-        if (selectedFiles.length === 0) {
-            uploadSummary.style.display = 'none';
-            return;
-        }
-
-        const totalSize = selectedFiles.reduce((sum, file) => sum + file.size, 0);
-        const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
-        
+    function refresh() {
+        const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
         fileCountEl.textContent = selectedFiles.length;
-        totalSizeEl.textContent = `${totalSizeMB} MB`;
-        uploadSummary.style.display = 'flex';
+        totalSizeEl.textContent = (total / (1024 * 1024)).toFixed(2) + ' MB';
+        uploadSummary.style.display = selectedFiles.length ? 'flex' : 'none';
+        previewGrid.style.display = selectedFiles.length ? 'grid' : 'none';
+        submitBtn.disabled = busy || !selectedFiles.length;
+        btnCount.textContent = selectedFiles.length ? `(${selectedFiles.length})` : '';
     }
 
-    function updateSubmitButton() {
-        if (selectedFiles.length > 0) {
-            submitBtn.disabled = false;
-            btnCount.textContent = `(${selectedFiles.length})`;
-        } else {
-            submitBtn.disabled = true;
-            btnCount.textContent = '';
+    function sendBatch(files, onProgress) {
+        return new Promise((resolve) => {
+            const data = new FormData();
+            data.append('_token', form.querySelector('[name=_token]').value);
+            data.append('placement', form.querySelector('[name=placement]').value);
+            const album = form.querySelector('[name=album_id]');
+            if (album) data.append('album_id', album.value);
+            data.append('is_published', form.querySelector('#is_published').checked ? '1' : '0');
+            files.forEach(f => data.append('files[]', f, f.name));
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', form.action);
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.upload.addEventListener('progress', (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); });
+            xhr.addEventListener('load', () => {
+                let body = null;
+                try { body = JSON.parse(xhr.responseText); } catch (e) {}
+                if (xhr.status >= 200 && xhr.status < 300 && body) { resolve({ ok: true, body }); return; }
+                const why = xhr.status === 419 ? 'session expirée, rechargez la page'
+                    : xhr.status === 413 ? 'lot trop volumineux pour le serveur'
+                    : (body && body.errors && body.errors.length ? body.errors.join(' ') : 'erreur serveur ' + xhr.status);
+                resolve({ ok: false, why, fatal: xhr.status === 419 || xhr.status === 401 || xhr.status === 403 });
+            });
+            xhr.addEventListener('error', () => resolve({ ok: false, why: 'erreur réseau' }));
+            xhr.send(data);
+        });
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (busy || !selectedFiles.length) return;
+        busy = true;
+        refresh();
+        uploadZone.classList.add('uploading');
+        reportEl.style.display = 'none';
+        reportEl.innerHTML = '';
+        progressBar.style.display = 'block';
+        btnLabel.textContent = 'Upload en cours…';
+
+        const queue = selectedFiles.slice();
+        const totalBytes = queue.reduce((s, f) => s + f.size, 0) || 1;
+        let doneBytes = 0, added = 0;
+        const problems = [];
+
+        for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+            const batch = queue.slice(i, i + BATCH_SIZE);
+            const batchBytes = batch.reduce((s, f) => s + f.size, 0);
+            const label = `Lot ${Math.floor(i / BATCH_SIZE) + 1} / ${Math.ceil(queue.length / BATCH_SIZE)} — ${added} image(s) ajoutée(s)`;
+            statusEl.textContent = label;
+            const show = (ratio) => {
+                const pct = Math.min(100, Math.round((doneBytes + batchBytes * ratio) / totalBytes * 100));
+                progressFill.style.width = pct + '%';
+                statusEl.textContent = `${label} — ${pct} %`;
+            };
+
+            let result = await sendBatch(batch, show);
+            if (!result.ok && !result.fatal) result = await sendBatch(batch, show); // one retry
+            doneBytes += batchBytes;
+            show(0);
+
+            if (result.ok) {
+                added += result.body.uploaded;
+                const refused = new Set(result.body.rejected || []);
+                (result.body.errors || []).forEach(msg => problems.push(msg));
+                batch.forEach(f => { if (!refused.has(f.name)) removeFile(f); });
+            } else {
+                problems.push(`Lot ${Math.floor(i / BATCH_SIZE) + 1} (${batch.map(f => f.name).join(', ')}) : ${result.why}`);
+                if (result.fatal) break;
+            }
         }
-    }
 
-    // Form submission with progress
-    form.addEventListener('submit', (e) => {
-        if (selectedFiles.length === 0) {
-            e.preventDefault();
-            alert('Veuillez sélectionner au moins une image');
+        busy = false;
+        uploadZone.classList.remove('uploading');
+        btnLabel.textContent = 'Uploader';
+        refresh();
+
+        if (!problems.length) {
+            statusEl.textContent = `✓ ${added} image(s) ajoutée(s). Ouverture de la médiathèque…`;
+            window.location.href = @json(route('admin.media.index'));
             return;
         }
 
-        // The real progress is shown by public/js/upload-progress.js.
-        uploadZone.classList.add('uploading');
-        submitBtn.textContent = '⏳ Upload en cours...';
+        statusEl.textContent = `${added} image(s) ajoutée(s), ${problems.length} problème(s). Les images restantes ci-dessous peuvent être renvoyées.`;
+        const list = document.createElement('ul');
+        problems.forEach(p => { const li = document.createElement('li'); li.textContent = p; list.appendChild(li); });
+        reportEl.appendChild(list);
+        if (added) {
+            const link = document.createElement('a');
+            link.href = @json(route('admin.media.index'));
+            link.textContent = 'Voir la médiathèque →';
+            reportEl.appendChild(link);
+        }
+        reportEl.style.display = 'block';
     });
 
-    // Update file input when files change
-    function syncFileInput() {
-        const dt = new DataTransfer();
-        selectedFiles.forEach(file => dt.items.add(file));
-        fileInput.files = dt.files;
-    }
-
-    console.log('✓ Bulk upload initialized');
 })();
 </script>
 @endsection
