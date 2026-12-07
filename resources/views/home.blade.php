@@ -37,7 +37,7 @@
             'caption' => null,
             'kicker' => 'Néré Mining',
             'copy' => $en ? 'Exploration activities and a development portfolio' : 'Des activités d\'exploration et un portefeuille en développement',
-            'lines' => $en ? ['Exploring', 'tomorrow'] : ['Explorer', 'demain'],
+            'lines' => [],
             'link' => route($en ? 'english.projects' : 'projects'),
         ],
         [
@@ -127,7 +127,7 @@
         /* Slideshow: one full-bleed layer per image. A wobbling orb parked top-right
            shows the next image; on click it bursts from the click point to fill the hero. */
         .hero {
-            --hero-fs: clamp(44px, 10.4vw, 188px);
+            --hero-fs: clamp(34px, 5.8vw, 108px);
             --hero-pad-b: clamp(26px, 4vh, 48px);
         }
         .hero-bg { position:absolute; inset:0; z-index:0; background:#1a0505; overflow:hidden; }
@@ -182,20 +182,20 @@
         .hero-copy { position:absolute; inset:0; z-index:4; color:#fff; pointer-events:none; }
         .hero-copy-slide { position:absolute; inset:0; visibility:hidden; }
         .hero-copy-slide.is-active, .hero-copy-slide.is-leaving { visibility:visible; }
+        /* Big title: one centred line at the top of the hero */
         .hero-title {
-            position:absolute; left:0; right:0; bottom:var(--hero-pad-b); margin:0;
-            padding:0 3vw;
+            position:absolute; left:0; right:0; top:clamp(28px, 7vh, 84px); margin:0;
+            padding:0 6vw; text-align:center; text-shadow:0 4px 30px rgba(18,4,4,.35);
             font-family:'Hanken Grotesk',Inter,sans-serif; font-weight:300; font-size:var(--hero-fs);
             line-height:.95; letter-spacing:-.045em; color:#fff;
         }
-        .hero-line { display:block; overflow:hidden; padding:.04em .05em .12em; margin-bottom:-.14em; }
-        .hero-line:nth-child(even) { text-align:right; }
+        .hero-line { display:inline-block; vertical-align:top; overflow:hidden; padding:.04em .05em .12em; margin-bottom:-.14em; }
         .hero-line-in { display:inline-block; will-change:transform; }
         /* Linked description card, on the right at the height of the first line.
            Same look on every slide, in Néré colours: dark red glass, gold edge and arrow. */
         .hero-card {
             position:absolute; right:3.4vw;
-            bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 1.08);
+            bottom:calc(var(--hero-pad-b) + 6px);
             display:flex; align-items:center; gap:18px;
             width:min(34em, 46vw); min-height:clamp(104px, 8.6vw, 140px); box-sizing:border-box;
             padding:18px 28px 18px 18px; gap:22px; border-radius:20px;
@@ -234,7 +234,7 @@
         .hero-down svg { width:34px; height:34px; transition:transform .3s ease; }
         .hero-down:hover svg, .hero-down:focus-visible svg { transform:translateY(5px); }
         @media (max-width:900px) {
-            .hero-card { left:4vw; right:4vw; width:auto; min-height:0; padding:12px 18px 12px 12px; gap:14px; font-size:18px; bottom:calc(var(--hero-pad-b) + var(--hero-fs) * 2.15); }
+            .hero-card { left:4vw; right:4vw; width:auto; min-height:0; padding:12px 18px 12px 12px; gap:14px; font-size:18px; bottom:calc(var(--hero-pad-b) + 6px); }
             .hero-card-thumb { width:60px; }
             .hero-down { display:none; }
         }
@@ -674,11 +674,13 @@
                     <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
                 </a>
                 @endif
+                @if(!empty($heroImage['lines']))
                 <h2 class="hero-title">
                     @foreach(($heroImage['lines'] ?? [$heroImage['copy'] ?? '']) as $line)
                     <span class="hero-line"><span class="hero-line-in">{{ $line }}</span></span>
                     @endforeach
                 </h2>
+                @endif
             </div>
             @endforeach
         </div>
@@ -1131,7 +1133,7 @@
 
             function parked() {
                 var w = hero.clientWidth, h = hero.clientHeight;
-                return { x: w * 0.82, y: h * 0.29, r: Math.max(44, w * 0.09) };
+                return { x: w * 0.8, y: h * 0.47, r: Math.max(44, w * 0.08) };
             }
 
             // Organic closed shape: 8 points whose radius drifts with time, smoothed
