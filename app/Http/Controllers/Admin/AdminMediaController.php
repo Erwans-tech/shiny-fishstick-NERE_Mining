@@ -70,12 +70,26 @@ class AdminMediaController extends Controller
      */
     public function storeBulk(Request $request)
     {
-        // Validation de base
-        $request->validate([
+        // Name each rejected image by its file name so the admin knows which one to fix
+        $names = [];
+        foreach ((array) $request->file('files', []) as $i => $file) {
+            $names["files.$i"] = '« ' . ($file?->getClientOriginalName() ?? 'image ' . ($i + 1)) . ' »';
+        }
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'files' => ['required', 'array', 'min:1', 'max:50'],
             'files.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'placement' => ['required', 'in:gallery,homepage_slideshow'],
-        ]);
+        ], [
+            'files.*.uploaded' => 'L’image :attribute n’a pas pu être reçue par le serveur. Réessayez avec moins d’images à la fois.',
+            'files.*.image' => 'Le fichier :attribute n’est pas une image lisible.',
+            'files.*.mimes' => 'Le fichier :attribute doit être au format JPG, PNG ou WebP.',
+            'files.*.max' => 'L’image :attribute dépasse 10 Mo.',
+            'files.max' => 'Maximum 50 images par envoi.',
+        ], $names);
+        if ($validator->fails()) {
+            \Illuminate\Support\Facades\Log::warning('Upload multiple refusé', ['errors' => $validator->errors()->all()]);
+            return redirect()->back()->withErrors($validator)->withInput($request->except('files'));
+        }
 
         // Valider album_id seulement si la table existe
         $albumId = null;

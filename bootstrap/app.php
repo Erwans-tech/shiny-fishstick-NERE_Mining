@@ -38,6 +38,14 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
 
         $exceptions->render(function (\Throwable $exception, Request $request) {
+            // Validation errors, logins and ready-made responses must keep Laravel's own
+            // handling (back to the form with the messages), never the generic 500 page.
+            if ($exception instanceof \Illuminate\Validation\ValidationException
+                || $exception instanceof \Illuminate\Auth\AuthenticationException
+                || $exception instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                return null;
+            }
+
             if (app()->environment('production') && ! $request->expectsJson() && ! $exception instanceof HttpExceptionInterface) {
                 return response()->view('errors.500', [], 500);
             }
