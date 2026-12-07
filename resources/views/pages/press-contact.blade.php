@@ -146,6 +146,7 @@
 
     <form class="press-form" method="POST" action="{{ $en ? route('english.contact.store') : route('contact.store') }}">
         @csrf
+        @include('partials.spam-guard')
         <input type="hidden" name="type" value="presse">
 
         <div class="press-form-grid">

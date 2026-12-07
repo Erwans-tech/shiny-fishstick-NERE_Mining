@@ -164,6 +164,7 @@
 
         <form class="sa-program-card contact-form-card" style="width:100%; margin:40px auto 0; padding:40px; box-shadow:0 8px 24px rgba(40,29,24,.08); background:#fff;" method="POST" action="{{ $en ? route('english.contact.store') : route('contact.store') }}">
             @csrf
+            @include('partials.spam-guard')
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px;">
 

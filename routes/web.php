@@ -499,6 +499,13 @@ Route::post('/en/newsletter', function (Request $request) {
 })->name('english.newsletter.store')->middleware('throttle:newsletter');
 
 Route::post('/contact', function (Request $request) {
+    // Robots get the normal thank-you message, but nothing is saved or e-mailed
+    if (\App\Support\SpamGuard::blocks($request)) {
+        return redirect()->back()->with('success', App::getLocale() === 'en'
+            ? 'Your message has been received. Our team will reply shortly.'
+            : 'Votre message a bien été enregistré. Notre équipe vous répondra prochainement.');
+    }
+
     $data = $request->validate([
         'name'    => ['required', 'string', 'max:120'],
         'email'   => ['required', 'email', 'max:180'],
@@ -529,6 +536,10 @@ Route::post('/contact', function (Request $request) {
 
 Route::post('/en/contact', function (Request $request) {
     App::setLocale('en');
+    if (\App\Support\SpamGuard::blocks($request)) {
+        return redirect()->route('english.contact')->with('success', 'Your message has been received. Our team will reply shortly.');
+    }
+
     $data = $request->validate([
         'name'    => ['required', 'string', 'max:120'],
         'email'   => ['required', 'email', 'max:180'],

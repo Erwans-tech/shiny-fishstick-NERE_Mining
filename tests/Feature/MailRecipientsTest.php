@@ -50,6 +50,7 @@ class MailRecipientsTest extends TestCase
             'subject' => 'Demande d’information',
             'message' => 'Bonjour, je souhaite obtenir des informations.',
             'type'    => 'general',
+            \App\Support\SpamGuard::STAMP => \Illuminate\Support\Facades\Crypt::encryptString((string) now()->subSeconds(20)->timestamp),
         ])->assertSessionHas('success');
 
         Mail::assertSent(ContactMessageNotification::class, function (ContactMessageNotification $mail) {
