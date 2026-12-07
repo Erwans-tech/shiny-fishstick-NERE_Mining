@@ -69,7 +69,7 @@
     {!! \App\Helpers\OpenGraphHelper::render('home', $loc, $en ? 'Néré Mining, Burkinabe gold mining group committed to responsible mining at Karma.' : 'Néré Mining, groupe aurifère burkinabè engagé pour une mine responsable à Karma.') !!}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Hanken+Grotesk:wght@300;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Hanken+Grotesk:wght@300;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/chrome.css') }}?v={{ filemtime(public_path('css/chrome.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/album-carousel.css') }}?v={{ filemtime(public_path('css/album-carousel.css')) }}">
     @production
@@ -127,7 +127,7 @@
         /* Slideshow: one full-bleed layer per image. A wobbling orb parked top-right
            shows the next image; on click it bursts from the click point to fill the hero. */
         .hero {
-            --hero-fs: clamp(42px, 8vw, 150px);
+            --hero-fs: clamp(46px, 9.5vw, 180px);
             --hero-pad-b: clamp(26px, 4vh, 48px);
         }
         .hero-bg { position:absolute; inset:0; z-index:0; background:#1a0505; overflow:hidden; }
@@ -186,8 +186,8 @@
         .hero-title {
             position:absolute; left:0; right:0; top:clamp(28px, 7vh, 84px); margin:0;
             padding:0 6vw; text-align:center; text-shadow:0 4px 30px rgba(18,4,4,.35);
-            font-family:'Hanken Grotesk',Inter,sans-serif; font-weight:300; font-size:var(--hero-fs);
-            line-height:.95; letter-spacing:-.045em; color:#fff;
+            font-family:'Hanken Grotesk',Inter,sans-serif; font-weight:800; font-size:var(--hero-fs);
+            line-height:.95; letter-spacing:-.035em; color:#fff;
         }
         .hero-line { display:inline-block; vertical-align:top; overflow:hidden; padding:.04em .05em .12em; margin-bottom:-.14em; }
         .hero-line-in { display:inline-block; will-change:transform; }
