@@ -1205,7 +1205,7 @@
                     var od = blobPath(orb.x, orb.y, o.r * s, t, 0.14);
                     clip.setAttribute('d', od);
                     if (ring) { ring.setAttribute('d', od); ring.style.opacity = String(Math.min(1, s)); }
-                    // Autoplay clock: frozen while the visitor is on the hero
+                    // Autoplay clock: keeps running under the mouse; only a hidden tab or keyboard focus in the hero holds it
                     if (paused()) timerStart += now - (lastNow || now);
                     var prog = Math.min(1, (now - timerStart) / autoplayMs);
                     if (bar) bar.style.transform = 'scaleX(' + prog.toFixed(4) + ')';
@@ -1311,7 +1311,7 @@
                 return o;
             }
             function orbOrigin() { return orb.x === null ? orbTarget() : { x: orb.x, y: orb.y }; }
-            function paused() { return document.hidden || pointer.inside || hero.contains(document.activeElement); }
+            function paused() { return document.hidden || !!hero.querySelector(':focus-visible'); }
             function schedule() { timerStart = performance.now(); }
 
             hero.addEventListener('click', function (event) {
