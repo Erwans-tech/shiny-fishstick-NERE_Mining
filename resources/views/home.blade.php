@@ -127,7 +127,7 @@
         /* Slideshow: one full-bleed layer per image. A wobbling orb parked top-right
            shows the next image; on click it bursts from the click point to fill the hero. */
         .hero {
-            --hero-fs: clamp(34px, 5.8vw, 108px);
+            --hero-fs: clamp(42px, 8vw, 150px);
             --hero-pad-b: clamp(26px, 4vh, 48px);
         }
         .hero-bg { position:absolute; inset:0; z-index:0; background:#1a0505; overflow:hidden; }
@@ -1133,7 +1133,7 @@
 
             function parked() {
                 var w = hero.clientWidth, h = hero.clientHeight;
-                return { x: w * 0.8, y: h * 0.47, r: Math.max(44, w * 0.08) };
+                return { x: w * 0.8, y: h * 0.54, r: Math.max(44, w * 0.08) };
             }
 
             // Organic closed shape: 8 points whose radius drifts with time, smoothed
