@@ -1052,6 +1052,14 @@
             var ring = hero.querySelector('[data-hero-ring] path');
             var bar = hero.querySelector('[data-hero-progress]');
             var timerStart = 0, lastNow = 0;
+            // Shown once frames really play, whichever play() call started them
+            layers.forEach(function (layer) {
+                var v = videoOf(layer);
+                if (!v) return;
+                v.addEventListener('playing', function () {
+                    if (layer.classList.contains('is-active') || layer.classList.contains('is-next')) v.classList.add('is-playing');
+                });
+            });
             if (count < 2 || !clip) { if (orbBtn) orbBtn.hidden = true; playVideo(layers[0]); return; }
 
             var autoplayMs = 7000;
@@ -1077,8 +1085,7 @@
                 if (!v.getAttribute('src')) { v.src = v.dataset.heroVideo; v.preload = 'auto'; }
                 v.muted = true;
                 var p = v.play();
-                var shown = function () { v.classList.add('is-playing'); };
-                if (p && p.then) p.then(shown).catch(function () {}); else shown();
+                if (p && p.catch) p.catch(function () {});
             }
             function stopVideo(layer) {
                 var v = videoOf(layer);
