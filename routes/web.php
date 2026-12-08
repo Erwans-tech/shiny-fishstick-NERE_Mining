@@ -112,7 +112,7 @@ $homeHandler = function (string $locale) {
                 : null,
         ]);
 
-    $partners = Partner::where('is_published', true)->orderBy('sort_order')->get();
+    $partners = Partner::published()->get();
 
     // Récupère la description SEO pour la page d'accueil
     $descriptions = config('seo.descriptions')[$locale] ?? [];
@@ -286,17 +286,7 @@ Route::get('/partenaires', function () {
     App::setLocale('fr');
     $descriptions = config('seo.descriptions')['fr'] ?? [];
 
-    // FORCE hardcoded partners (no database dependency)
-    $partners = collect([
-        (object) [
-            'id' => 1,
-            'name' => 'NEEMBA',
-            'category' => 'Partenaire Institutionnel',
-            'logo_path' => 'images/partners/neemba-logo.jpeg',
-            'website_url' => null,
-            'is_published' => true,
-        ],
-    ]);
+    $partners = Partner::published()->get();
 
     return view('resources', [
         'locale'    => 'fr',
@@ -418,17 +408,7 @@ Route::get('/en/partners', function () {
     App::setLocale('en');
     $descriptions = config('seo.descriptions')['en'] ?? [];
 
-    // FORCE hardcoded partners (no database dependency)
-    $partners = collect([
-        (object) [
-            'id' => 1,
-            'name' => 'NEEMBA',
-            'category' => 'Institutional Partner',
-            'logo_path' => 'images/partners/neemba-logo.jpeg',
-            'website_url' => null,
-            'is_published' => true,
-        ],
-    ]);
+    $partners = Partner::published()->get();
 
     return view('resources', [
         'locale'    => 'en',

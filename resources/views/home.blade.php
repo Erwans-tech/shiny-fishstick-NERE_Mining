@@ -831,6 +831,7 @@
     {{-- ════════════════════════════════════════
          5 · PARTENAIRES INSTITUTIONNELS
     ════════════════════════════════════════ --}}
+    @if($partners->isNotEmpty())
     <section class="sec partners-sec sa-animated-section" id="partenaires" aria-labelledby="partners-h">
         <div class="sa-particles-container" data-count="4"></div>
         <div class="partners-head sa-reveal">
@@ -839,59 +840,34 @@
             <p class="sec-lead">{{ __('site.home_partners_intro', [], $loc) }}</p>
         </div>
 
-        @php
-            $defaultPartners = [
-                [
-                    'img'  => asset('images/partners/armoiries-burkina-faso.jpg'),
-                    'name' => $en ? 'Government of Burkina Faso' : 'État burkinabè',
-                    'cat'  => $en ? 'State · Mining Ministry' : 'Ministère des Mines',
-                    'url'  => null,
-                ],
-                [
-                    'img'  => asset('images/partners/chambre-des-mines-burkina.png'),
-                    'name' => $en ? 'Burkina Mining Chamber' : 'Chambre des mines du Burkina',
-                    'cat'  => $en ? 'Mining industry representative' : 'Représentation du secteur minier',
-                    'url'  => 'https://www.chambredesmines.bf',
-                ],
-            ];
-        @endphp
         <div class="partners-strip" role="list">
             <div class="partners-track">
             @foreach([1, 2] as $copy)
-            @foreach($defaultPartners as $p)
-            @php $tag = $p['url'] ? 'a' : 'div'; $attrs = $p['url'] ? 'href="'.$p['url'].'" target="_blank" rel="noopener noreferrer"' : ''; @endphp
-            <{{ $tag }} {{ $attrs }} class="partner-logo-item" role="listitem">
-                <img class="partner-logo-img" src="{{ $p['img'] }}" alt="{{ $p['name'] }}" loading="lazy" width="120" height="56" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                <div style="display:none;width:80px;height:40px;background:var(--sand);border-radius:4px;align-items:center;justify-content:center;font:700 13px Inter;color:var(--green);">{{ strtoupper(substr($p['name'], 0, 3)) }}</div>
-                <span class="partner-logo-name">{{ $p['name'] }}</span>
-                <span class="partner-logo-cat">{{ $p['cat'] }}</span>
-            </{{ $tag }}>
-            @endforeach
             @foreach($partners as $p)
             @php
+                $pName = $p->nameFor($en);
+                $pCat = $p->categoryFor($en);
                 $tag = $p->website_url ? 'a' : 'div';
                 $attrs = $p->website_url ? 'href="'.e($p->website_url).'" target="_blank" rel="noopener noreferrer"' : '';
-                $logoUrl = $p->logo_path
-                    ? (str_starts_with($p->logo_path, 'images/') ? asset($p->logo_path) : \App\Helpers\StorageHelper::uploadUrl($p->logo_path))
-                    : null;
             @endphp
-            <{{ $tag }} {{ $attrs }} class="partner-logo-item" role="listitem">
-                @if($logoUrl)
-                <img class="partner-logo-img" src="{{ $logoUrl }}" alt="{{ $p->name }}" loading="lazy" width="120" height="56" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                <div style="display:none;width:80px;height:40px;background:var(--sand);border-radius:4px;align-items:center;justify-content:center;font:700 13px Inter;color:var(--green);">{{ strtoupper(substr($p->name, 0, 3)) }}</div>
+            <{{ $tag }} {!! $attrs !!} class="partner-logo-item" role="listitem">
+                @if($p->logo_url)
+                <img class="partner-logo-img" src="{{ $p->logo_url }}" alt="{{ $pName }}" loading="lazy" width="120" height="56" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div style="display:none;width:80px;height:40px;background:var(--sand);border-radius:4px;align-items:center;justify-content:center;font:700 13px Inter;color:var(--green);">{{ mb_strtoupper(mb_substr($pName, 0, 3)) }}</div>
                 @else
                 <div style="width:80px;height:40px;background:var(--sand);border-radius:4px;display:flex;align-items:center;justify-content:center;font:700 13px Inter;color:var(--green);">
-                    {{ strtoupper(substr($p->name, 0, 3)) }}
+                    {{ mb_strtoupper(mb_substr($pName, 0, 3)) }}
                 </div>
                 @endif
-                <span class="partner-logo-name">{{ $p->name }}</span>
-                @if($p->category) <span class="partner-logo-cat">{{ $p->category }}</span> @endif
+                <span class="partner-logo-name">{{ $pName }}</span>
+                @if($pCat) <span class="partner-logo-cat">{{ $pCat }}</span> @endif
             </{{ $tag }}>
             @endforeach
             @endforeach
             </div>
         </div>
     </section>
+    @endif
 
     </main>
 

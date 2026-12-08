@@ -15,13 +15,28 @@
         </div>
         <div class="card-body">
             <div class="form-grid">
+                @if($errors->any())
                 <div class="form-group full">
-                    <label>Nom *</label>
-                    <input type="text" name="name" value="{{ old('name', $partner->name) }}" required>
+                    <div class="alert alert-error" style="padding:12px 14px;border-radius:8px;background:#fdecea;color:#8a1c12;">
+                        @foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach
+                    </div>
+                </div>
+                @endif
+                <div class="form-group">
+                    <label>Nom (français) *</label>
+                    <input type="text" name="name" value="{{ old('name', $partner->name) }}" required maxlength="255">
                 </div>
                 <div class="form-group">
-                    <label>Catégorie</label>
-                    <input type="text" name="category" value="{{ old('category', $partner->category) }}" placeholder="Institutionnel, Technique…">
+                    <label>Nom (anglais)</label>
+                    <input type="text" name="name_en" value="{{ old('name_en', $partner->name_en) }}" maxlength="255" placeholder="Laisser vide = même nom qu'en français">
+                </div>
+                <div class="form-group">
+                    <label>Catégorie (français)</label>
+                    <input type="text" name="category" value="{{ old('category', $partner->category) }}" maxlength="80" placeholder="Institutionnel, Technique…">
+                </div>
+                <div class="form-group">
+                    <label>Catégorie (anglais)</label>
+                    <input type="text" name="category_en" value="{{ old('category_en', $partner->category_en) }}" maxlength="80" placeholder="Institutional, Technical…">
                 </div>
                 <div class="form-group">
                     <label>Site web</label>
@@ -30,6 +45,7 @@
                 <div class="form-group">
                     <label>Ordre d'affichage</label>
                     <input type="number" name="sort_order" value="{{ old('sort_order', $partner->sort_order ?? 0) }}" min="0">
+                    <span class="form-hint">Les plus petits nombres s'affichent en premier.</span>
                 </div>
                 <div class="form-group">
                     <div class="toggle-wrap">
@@ -41,14 +57,13 @@
                 </div>
                 <div class="form-group full">
                     <label>Logo (image)</label>
-                    @if($partner->logo_path)
-                    @php $logoUrl = str_starts_with($partner->logo_path,'images/') ? asset($partner->logo_path) : \App\Helpers\StorageHelper::uploadUrl($partner->logo_path); @endphp
+                    @if($partner->logo_url)
                     <div style="margin-bottom:10px;">
-                        <img src="{{ $logoUrl }}" style="height:60px;object-fit:contain;">
+                        <img src="{{ $partner->logo_url }}" alt="" style="height:60px;object-fit:contain;">
                     </div>
                     @endif
-                    <input type="file" name="logo" accept="image/*,.svg">
-                    <span class="form-hint">PNG, JPG ou SVG  - max 2 Mo.</span>
+                    <input type="file" name="logo" accept="image/jpeg,image/png,image/webp,image/gif">
+                    <span class="form-hint">JPG, PNG, WebP ou GIF, 4 Mo maximum.{{ $partner->logo_url ? ' Laisser vide pour garder le logo actuel.' : '' }}</span>
                 </div>
                 <div class="form-actions full">
                     <button type="submit" class="btn btn-primary">{{ $partner->exists ? '✓ Enregistrer' : '+ Ajouter' }}</button>

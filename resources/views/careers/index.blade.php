@@ -149,13 +149,41 @@
         </div>
     </section>
 
-    {{-- ── Statistiques emploi ── --}}
+    {{-- ── Statistiques emploi : mêmes chiffres que l'accueil, gérés dans l'admin (Contenus › Chiffres clés accueil) ── --}}
+    @php
+        $statLocale = $en ? 'en' : 'fr';
+        $formatStat = function (string $value) use ($en): string {
+            $digits = preg_replace('/\s+/u', '', $value);
+            return ctype_digit($digits) && strlen($digits) > 3
+                ? number_format((int) $digits, 0, '', $en ? ',' : "\u{202F}")
+                : $value;
+        };
+        try {
+            $careerStats = \App\Models\SiteContent::published()->where('section', 'home_stats')->get()
+                ->map(fn ($item) => [
+                    'key' => $item->key,
+                    'value' => $formatStat($item->localized('value', $statLocale)) . $item->suffix,
+                    'label' => $item->localized('label', $statLocale),
+                ])->all();
+        } catch (\Throwable $e) {
+            $careerStats = [];
+        }
+        if (! $careerStats) {
+            $careerStats = [
+                ['key' => 'direct-employees', 'value' => '414', 'label' => $en ? 'Direct employees' : 'Emplois directs'],
+                ['key' => 'subcontracted-workers', 'value' => $formatStat('1500'), 'label' => $en ? 'Subcontracted workers' : 'Travailleurs sous-traitants'],
+                ['key' => 'local-employment', 'value' => '60%', 'label' => $en ? 'Local & regional employment' : 'Emploi local et régional'],
+                ['key' => 'burkinabe-workers', 'value' => '99%', 'label' => $en ? 'Burkinabe workers' : 'Travailleurs burkinabè'],
+            ];
+        }
+        $directEmployees = collect($careerStats)->firstWhere('key', 'direct-employees')['value'] ?? '414';
+    @endphp
     <section style="padding-top:0;padding-bottom:40px;">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;">
-            @foreach([['414','Emplois directs','Direct employees'],['1 500','Travailleurs sous-traitants','Subcontracted workers'],['60%','Emploi local et régional','Local & regional employment'],['99%',"Travailleurs burkinabè",'Burkinabe workers']] as [$v,$fr,$en_label])
+        <div style="display:grid;grid-template-columns:repeat({{ max(1, min(4, count($careerStats))) }},1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;">
+            @foreach($careerStats as $stat)
             <div style="background:#fff;padding:24px 20px;text-align:center;">
-                <div style="font:300 36px Inter,sans-serif;color:var(--green);margin-bottom:6px;">{{ $v }}</div>
-                <div style="font:500 12px Inter,sans-serif;color:var(--muted);line-height:1.4;">{{ $en ? $en_label : $fr }}</div>
+                <div style="font:300 36px Inter,sans-serif;color:var(--green);margin-bottom:6px;">{{ $stat['value'] }}</div>
+                <div style="font:500 12px Inter,sans-serif;color:var(--muted);line-height:1.4;">{{ $stat['label'] }}</div>
             </div>
             @endforeach
         </div>
@@ -193,8 +221,8 @@
                 <p class="family-kicker">{{ $en ? 'Our people' : 'Notre personnel' }}</p>
                 <h2 id="family-h">{{ $en ? 'Néré Mining: a true family!' : "Néré Mining\u{00A0}: une vraie famille\u{00A0}!" }}</h2>
                 <p class="family-lead">{{ $en
-                    ? '414 women and men work directly for Néré Mining, and most of them have been with us for many years.'
-                    : '414 femmes et hommes travaillent directement pour Néré Mining, et la plupart nous accompagnent depuis de nombreuses années.' }}</p>
+                    ? $directEmployees . ' women and men work directly for Néré Mining, and most of them have been with us for many years.'
+                    : $directEmployees . ' femmes et hommes travaillent directement pour Néré Mining, et la plupart nous accompagnent depuis de nombreuses années.' }}</p>
                 <ul class="family-figs">
                     <li><b>{{ $en ? '7.7' : '7,7' }} <small>{{ $en ? 'years' : 'ans' }}</small></b><span>{{ $en ? 'average length of service' : "d'ancienneté moyenne" }}</span></li>
                     <li><b>{{ $en ? '3 in 4' : '3 sur 4' }}</b><span>{{ $en ? 'employees have been with us for more than five years' : 'collaborateurs ont plus de cinq ans d’ancienneté' }}</span></li>

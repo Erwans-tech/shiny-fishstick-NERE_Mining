@@ -993,7 +993,7 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('vendor/chartjs/chart-4.6.3.umd.min.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Graphique des visites
