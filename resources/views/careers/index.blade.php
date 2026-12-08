@@ -160,6 +160,49 @@
             @endforeach
         </div>
     </section>
+
+    {{-- ── Ancienneté : une vraie famille (données RH) ── --}}
+    <section class="family" aria-labelledby="family-h">
+        <style>
+            .family { padding-top:0; padding-bottom:56px; }
+            .family-box { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; }
+            .family-photo { min-height:340px; background:#2a1010 center/cover no-repeat; }
+            .family-body { padding:36px 36px 32px; display:flex; flex-direction:column; justify-content:center; }
+            .family-kicker { color:var(--gold2); font:700 11px Inter,sans-serif; letter-spacing:.2em; text-transform:uppercase; margin-bottom:10px; display:flex; align-items:center; gap:10px; }
+            .family-kicker::before { content:''; display:block; width:22px; height:2px; background:var(--gold2); }
+            .family-body h2 { font:700 clamp(26px,3vw,36px)/1.1 Inter,sans-serif; letter-spacing:-.025em; color:var(--green); margin:0 0 12px; }
+            .family-lead { font:400 15px/1.6 Inter,sans-serif; color:var(--muted); margin:0 0 22px; text-align:left !important; hyphens:none; }
+            .family-figs { list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+            .family-figs li { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:16px; padding-top:14px; border-top:1px solid var(--line); }
+            .family-figs b { font:300 34px/1 Inter,sans-serif; color:var(--green); white-space:nowrap; }
+            .family-figs b small { font-size:15px; font-weight:500; }
+            .family-figs span { font:500 13.5px/1.45 Inter,sans-serif; color:var(--ink, #2a1010); }
+            @media (max-width:860px) {
+                .family-box { grid-template-columns:1fr; }
+                .family-photo { min-height:220px; aspect-ratio:3/2; }
+                .family-body { padding:26px 22px; }
+                .family-figs li { grid-template-columns:92px 1fr; }
+                .family-figs b { font-size:28px; }
+            }
+        </style>
+        <div class="family-box">
+            <div class="family-photo" role="img"
+                 aria-label="{{ $en ? 'Team Karma at the 2026 Mining Sports Games' : 'La Team Karma aux Jeux miniers sportifs 2026' }}"
+                 style="background-image:url('{{ asset('images/hero/team-karma-une-vraie-famille.webp') }}')"></div>
+            <div class="family-body">
+                <p class="family-kicker">{{ $en ? 'Our people' : 'Notre personnel' }}</p>
+                <h2 id="family-h">{{ $en ? 'Néré Mining: a true family!' : "Néré Mining\u{00A0}: une vraie famille\u{00A0}!" }}</h2>
+                <p class="family-lead">{{ $en
+                    ? '414 women and men work directly for Néré Mining, and most of them have been with us for many years.'
+                    : '414 femmes et hommes travaillent directement pour Néré Mining, et la plupart nous accompagnent depuis de nombreuses années.' }}</p>
+                <ul class="family-figs">
+                    <li><b>{{ $en ? '7.7' : '7,7' }} <small>{{ $en ? 'years' : 'ans' }}</small></b><span>{{ $en ? 'average length of service' : "d'ancienneté moyenne" }}</span></li>
+                    <li><b>{{ $en ? '3 in 4' : '3 sur 4' }}</b><span>{{ $en ? 'employees have been with us for more than five years' : 'collaborateurs ont plus de cinq ans d’ancienneté' }}</span></li>
+                    <li><b>{!! $en ? '44%' : '44&nbsp;%' !!}</b><span>{{ $en ? 'have more than ten years of service' : 'ont plus de dix ans d’ancienneté' }}</span></li>
+                </ul>
+            </div>
+        </div>
+    </section>
 </main>
     @endif
 
