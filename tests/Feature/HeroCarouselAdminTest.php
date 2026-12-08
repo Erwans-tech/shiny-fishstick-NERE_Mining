@@ -155,13 +155,13 @@ class HeroCarouselAdminTest extends TestCase
     public function test_video_slide_plays_over_its_poster_on_the_home_page(): void
     {
         $this->slide([
-            'type' => 'video', 'image_path' => 'images/hero/fete-independance-team-karma.webp',
-            'video_url' => 'videos/hero/fete-independance-11-decembre.mp4', 'copy_fr' => 'Carte vidéo', 'show_whole' => true,
+            'type' => 'video', 'image_path' => 'images/hero/fete-independance-drapeau-video.webp',
+            'video_url' => 'videos/hero/fete-independance-drapeau.mp4', 'copy_fr' => 'Carte vidéo', 'show_whole' => true,
         ]);
         $this->slide(['copy_fr' => 'Carte photo', 'sort_order' => 1]);
 
         $this->get('/')->assertOk()
-            ->assertSee('data-hero-video="' . asset('videos/hero/fete-independance-11-decembre.mp4') . '"', false)
+            ->assertSee('data-hero-video="' . asset('videos/hero/fete-independance-drapeau.mp4') . '"', false)
             ->assertSee('is-whole', false)
             ->assertSee('hero-layer-whole', false)
             ->assertSeeInOrder(['Carte vidéo', 'Carte photo']);
