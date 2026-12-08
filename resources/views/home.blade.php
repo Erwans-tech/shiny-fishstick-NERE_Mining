@@ -896,12 +896,6 @@
                     'url'  => null,
                 ],
                 [
-                    'img'  => asset('images/partners/logo-itie-bf.jpg'),
-                    'name' => $en ? 'EITI Burkina Faso' : 'ITIE Burkina Faso',
-                    'cat'  => $en ? 'Transparency Framework' : 'Transparence fiscale',
-                    'url'  => 'https://itie.bf',
-                ],
-                [
                     'img'  => asset('images/partners/chambre-des-mines-burkina.png'),
                     'name' => $en ? 'Burkina Mining Chamber' : 'Chambre des mines du Burkina',
                     'cat'  => $en ? 'Mining industry representative' : 'Représentation du secteur minier',
