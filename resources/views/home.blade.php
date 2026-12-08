@@ -106,6 +106,25 @@
         .hero-orb.is-prev svg { transform:rotate(180deg); }
         .hero-orb:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
         .hero { cursor:pointer; }
+        /* Silent looping video over the poster photo; fades in once it really plays */
+        .hero-layer-video {
+            position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;
+            filter:saturate(1.03) contrast(1.04) brightness(.92);
+            opacity:0; transition:opacity .45s ease; pointer-events:none;
+        }
+        .hero-layer-video.is-playing { opacity:1; }
+        /* Visuals with built-in text (posters, greetings): on tall screens they are shown
+           whole, centred over a blurred copy, instead of being cropped */
+        .hero-layer-whole { display:none; }
+        @media (max-aspect-ratio: 1/1) {
+            .hero-layer.is-whole .hero-layer-img { filter:blur(22px) brightness(.5) saturate(1.1); transform:scale(1.2); animation:none; }
+            .hero-layer.is-whole .hero-layer-whole {
+                display:block; position:absolute; left:0; right:0; top:50%; transform:translateY(-58%);
+                aspect-ratio:16/9; background:center/contain no-repeat;
+                box-shadow:0 18px 50px rgba(0,0,0,.45);
+            }
+            .hero-layer.is-whole .hero-layer-video { inset:auto 0 auto 0; top:50%; height:auto; aspect-ratio:16/9; transform:translateY(-58%); object-fit:contain; }
+        }
         .hero-layer-img {
             position:absolute; inset:0;
             background:#1a0505 center/cover no-repeat;
@@ -609,8 +628,14 @@
 
         <div class="hero-bg" aria-hidden="true">
             @foreach($heroImages as $index => $heroImage)
-            <div class="hero-layer {{ $index === 0 ? 'is-active' : '' }}">
+            <div class="hero-layer {{ $index === 0 ? 'is-active' : '' }} {{ !empty($heroImage['whole']) ? 'is-whole' : '' }}">
                 <div class="hero-layer-img" data-hero-src="{{ $heroImage['url'] }}" @if($index === 0) style="background-image:url('{{ $heroImage['url'] }}')" @endif></div>
+                @if(!empty($heroImage['whole']))
+                <div class="hero-layer-whole" style="background-image:url('{{ $heroImage['url'] }}')"></div>
+                @endif
+                @if(!empty($heroImage['video']))
+                <video class="hero-layer-video" data-hero-video="{{ $heroImage['video'] }}" muted loop playsinline preload="none" disablepictureinpicture tabindex="-1"></video>
+                @endif
             </div>
             @endforeach
         </div>
@@ -1027,7 +1052,7 @@
             var ring = hero.querySelector('[data-hero-ring] path');
             var bar = hero.querySelector('[data-hero-progress]');
             var timerStart = 0, lastNow = 0;
-            if (count < 2 || !clip) { if (orbBtn) orbBtn.hidden = true; return; }
+            if (count < 2 || !clip) { if (orbBtn) orbBtn.hidden = true; playVideo(layers[0]); return; }
 
             var autoplayMs = 7000;
             var current = 0, timer = null, visible = true;
@@ -1039,6 +1064,38 @@
             var burst = null;
 
             function imgOf(layer) { return layer.querySelector('.hero-layer-img'); }
+            // Video slides: the poster shows at once, the video plays over it while the slide
+            // is on screen. Skipped when the visitor saves data. Like the other hero animations,
+            // it ignores prefers-reduced-motion, which many Windows PCs turn on by default.
+            function noVideo() {
+                return !!(navigator.connection && navigator.connection.saveData);
+            }
+            function videoOf(layer) { return layer ? layer.querySelector('[data-hero-video]') : null; }
+            function playVideo(layer) {
+                var v = videoOf(layer);
+                if (!v || noVideo()) return;
+                if (!v.getAttribute('src')) { v.src = v.dataset.heroVideo; v.preload = 'auto'; }
+                v.muted = true;
+                var p = v.play();
+                var shown = function () { v.classList.add('is-playing'); };
+                if (p && p.then) p.then(shown).catch(function () {}); else shown();
+            }
+            function stopVideo(layer) {
+                var v = videoOf(layer);
+                if (!v) return;
+                v.pause();
+                v.classList.remove('is-playing');
+                try { v.currentTime = 0; } catch (e) {}
+            }
+            // A video slide stays on screen for the length of its video
+            function slideMs() {
+                var v = videoOf(layers[current]);
+                if (v && v.classList.contains('is-playing') && isFinite(v.duration) && v.duration > 0) {
+                    // it started during the ~0.9 s transition, so end the slide as it finishes
+                    return Math.max(autoplayMs, Math.min(v.duration * 1000 - 900, 60000));
+                }
+                return autoplayMs;
+            }
             function ensureImage(layer) {
                 var img = imgOf(layer);
                 if (!img.style.backgroundImage) img.style.backgroundImage = "url('" + img.dataset.heroSrc + "')";
@@ -1131,7 +1188,7 @@
                     if (ring) { ring.setAttribute('d', od); ring.style.opacity = String(Math.min(1, s)); }
                     // Autoplay clock: keeps running under the mouse; only a hidden tab or keyboard focus in the hero holds it
                     if (paused()) timerStart += now - (lastNow || now);
-                    var prog = Math.min(1, (now - timerStart) / autoplayMs);
+                    var prog = Math.min(1, (now - timerStart) / slideMs());
                     if (bar) bar.style.transform = 'scaleX(' + prog.toFixed(4) + ')';
                     if (prog >= 1) go(current + 1, orbOrigin(), true);
                     if (orbBtn) orbBtn.style.transform = 'translate(' + orb.x.toFixed(1) + 'px,' + orb.y.toFixed(1) + 'px)';
@@ -1198,6 +1255,7 @@
                 var to = layers[target];
                 ensureImage(to);
                 to.classList.add('is-next');
+                playVideo(to);
 
                 var w = hero.clientWidth, h = hero.clientHeight;
                 var reach = Math.max(
@@ -1219,6 +1277,7 @@
 
             function finish(now) {
                 var to = layers[burst.target];
+                stopVideo(layers[current]);
                 layers[current].classList.remove('is-active');
                 to.classList.add('is-active');
                 to.classList.remove('is-next');
@@ -1262,11 +1321,14 @@
             if ('IntersectionObserver' in window) {
                 new IntersectionObserver(function (entries) {
                     visible = entries[0].isIntersecting;
+                    var v = videoOf(layers[current]);
+                    if (v && v.getAttribute('src')) { if (visible) v.play().catch(function () {}); else v.pause(); }
                     if (visible) run();
                 }).observe(hero);
             }
 
             ensureImage(nextLayer());
+            playVideo(layers[current]);
             showOrb(performance.now() + 500);
             run();
             schedule();

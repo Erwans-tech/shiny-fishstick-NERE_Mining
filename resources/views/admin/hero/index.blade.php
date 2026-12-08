@@ -114,7 +114,7 @@
                     <td><span class="hs-pos">{{ $loop->iteration }}</span></td>
                     <td>
                         <div class="hs-thumb" style="{{ $shows ? "background-image:url('".e($s->display_url)."')" : '' }}">
-                            @if($s->isVideo())<span>🎬 Vidéo</span>@elseif(!$shows)<span>Photo introuvable</span>@endif
+                            @if($s->video_src)<span>🎬 Vidéo</span>@elseif(!$shows)<span>{{ $s->needsPoster() ? '🎬 Sans affiche' : 'Photo introuvable' }}</span>@endif
                         </div>
                     </td>
                     <td>
@@ -130,8 +130,8 @@
                     </td>
                     <td>
                         @if(!$shows)
-                        <span class="badge badge-gray" title="Le carrousel n'affiche que des photos">Non affichée</span>
-                        <div class="hs-meta">{{ $s->isVideo() ? 'Vidéo : remplacez-la par une photo' : 'Photo manquante' }}</div>
+                        <span class="badge badge-gray" title="Chaque slide a besoin d'une photo">Non affichée</span>
+                        <div class="hs-meta">{{ $s->needsPoster() ? 'Vidéo : ajoutez une photo d’affiche' : 'Photo manquante' }}</div>
                         @else
                         <form method="POST" action="{{ route('admin.hero.toggle', $s) }}">
                             @csrf @method('PATCH')

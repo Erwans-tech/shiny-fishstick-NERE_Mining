@@ -20,6 +20,7 @@ class HeroSlide extends Model
         'image_path',
         'video_url',
         'is_active',
+        'show_whole',
         'sort_order',
     ];
 
@@ -43,6 +44,7 @@ class HeroSlide extends Model
     {
         return [
             'is_active'  => 'boolean',
+            'show_whole' => 'boolean',
             'sort_order' => 'integer',
         ];
     }
@@ -59,10 +61,55 @@ class HeroSlide extends Model
         return $this->type === 'video';
     }
 
-    /** Shown on the home carousel? It only plays images. */
+    /** Video files the home carousel can play (no sound, in a loop). */
+    public const VIDEO_EXTENSIONS = ['mp4', 'webm'];
+
+    public static function isVideoFile(?string $path): bool
+    {
+        $ext = strtolower(pathinfo(parse_url((string) $path, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+
+        return in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true);
+    }
+
+    /**
+     * Shown on the home carousel? Every slide needs a photo; a video slide uses it
+     * as the poster while the video loads (and instead of it for reduced motion).
+     */
     public function showsOnHome(): bool
     {
-        return $this->isImage() && $this->image_path && $this->url !== '';
+        return $this->image_path && ! self::isVideoFile($this->image_path) && $this->url !== '';
+    }
+
+    /** Old video slides stored the video where the photo goes and have no poster. */
+    public function needsPoster(): bool
+    {
+        return self::isVideoFile($this->image_path);
+    }
+
+    /** Address of the video the home carousel plays, or null. */
+    public function getVideoSrcAttribute(): ?string
+    {
+        $path = trim((string) $this->video_url);
+        if (! $this->isVideo() || $path === '' || ! in_array(strtolower(pathinfo(parse_url($path, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION)), self::VIDEO_EXTENSIONS, true)) {
+            return null;
+        }
+
+        if (preg_match('~^https?://~i', $path)) {
+            return $path;
+        }
+
+        // Videos shipped with the site (public/videos, public/images)
+        if (str_starts_with($path, 'videos/') || str_starts_with($path, 'images/')) {
+            return is_file(public_path($path)) ? asset($path) : null;
+        }
+
+        $diskName = config('filesystems.default', 'public');
+        if (! Storage::disk($diskName)->exists($path)) {
+            return null;
+        }
+        $baseUrl = rtrim((string) config("filesystems.disks.{$diskName}.url", ''), '/');
+
+        return $baseUrl . '/' . ltrim($path, '/');
     }
 
     /**
@@ -189,6 +236,8 @@ class HeroSlide extends Model
                 ->filter(fn (self $slide) => $slide->showsOnHome())
                 ->map(fn (self $slide) => [
                     'url'   => $slide->display_url,
+                    'video' => $slide->video_src,
+                    'whole' => (bool) $slide->show_whole,
                     'copy'  => $slide->copyFor($en),
                     'lines' => $slide->linesFor($en),
                     'link'  => $slide->linkFor($en),
@@ -207,6 +256,8 @@ class HeroSlide extends Model
     {
         $slide = fn (string $file, string $copy, array $lines, string $link) => [
             'url'   => asset("images/hero/{$file}.webp"),
+            'video' => null,
+            'whole' => false,
             'copy'  => $copy,
             'lines' => $lines,
             'link'  => route(self::LINKS[$link][$en ? 2 : 1]),

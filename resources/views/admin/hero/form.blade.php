@@ -38,10 +38,10 @@
     .hs-prev-tabs button.is-on { background:var(--green); border-color:var(--green); color:#fff; }
 </style>
 
-@if($slide->exists && $slide->isVideo())
+@if($slide->exists && $slide->needsPoster())
 <div class="alert alert-error" style="margin-bottom:16px;">
-    Cette slide est une vidéo. Le carrousel de l'accueil n'affiche que des photos : elle n'apparaît pas sur le site.
-    Choisissez une photo ci-dessous pour la remplacer, ou supprimez-la.
+    Cette vidéo n'a pas encore de photo d'affiche, elle n'apparaît donc pas sur le site.
+    Choisissez une photo ci-dessous : la vidéo sera conservée et jouée par-dessus.
 </div>
 @endif
 
@@ -56,7 +56,7 @@
             {{-- Photo --}}
             <div class="card" style="margin-bottom:16px;">
                 <div class="card-header">
-                    <h2>Photo</h2>
+                    <h2>Photo{{ $slide->video_src ? ' (affiche de la vidéo)' : '' }}</h2>
                     <a href="{{ route('admin.hero.index') }}" class="btn btn-ghost btn-sm">← Retour à la liste</a>
                 </div>
                 <div class="card-body">
@@ -67,6 +67,27 @@
                     <input type="file" id="image-input" name="image" accept="image/jpeg,image/png,image/webp" style="display:none;">
                     <span class="form-hint" style="display:block; margin-top:8px;">La photo est automatiquement allégée (WebP) pour que la page d'accueil se charge vite.</span>
                     @error('image')<div class="form-error">{{ $message }}</div>@enderror
+                </div>
+            </div>
+
+            {{-- Video (optional) --}}
+            <div class="card" style="margin-bottom:16px;">
+                <div class="card-header"><h2>Vidéo <span style="font-weight:400;color:var(--muted);font-size:13px;">(facultatif)</span></h2></div>
+                <div class="card-body">
+                    @if($slide->video_src)
+                    <video src="{{ $slide->video_src }}" muted loop playsinline autoplay preload="metadata"
+                           style="width:100%;max-width:420px;border-radius:8px;display:block;margin-bottom:10px;background:#1a0505;"></video>
+                    <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;font-weight:500;color:var(--ink);margin-bottom:12px;">
+                        <input type="checkbox" name="remove_video" value="1" @checked(old('remove_video'))> Retirer la vidéo (seule la photo sera affichée)
+                    </label>
+                    @endif
+                    <input type="file" name="video" accept="video/mp4,video/webm">
+                    <span class="form-hint" style="display:block;margin-top:8px;">
+                        MP4 ou WebM, 80 Mo maximum, idéalement moins de 10 Mo et de 30 secondes, en paysage 1920 × 1080.
+                        La vidéo est jouée sans le son, en boucle ; la slide reste affichée le temps de la vidéo.
+                        La photo ci-dessus sert d'affiche pendant le chargement et pour les visiteurs en mode économie de données.
+                    </span>
+                    @error('video')<div class="form-error">{{ $message }}</div>@enderror
                 </div>
             </div>
 
@@ -155,6 +176,17 @@
                                     Visible sur le site
                                 </label>
                             </div>
+                        </div>
+                        <div class="form-group full">
+                            <div class="toggle-wrap">
+                                <input type="hidden" name="show_whole" value="0">
+                                <input type="checkbox" id="show_whole" name="show_whole" value="1"
+                                       {{ old('show_whole', $slide->show_whole) ? 'checked' : '' }}>
+                                <label for="show_whole" style="text-transform:none; letter-spacing:0; font-size:14px; font-weight:500; color:var(--ink);">
+                                    Visuel avec texte intégré (affiche, carte de vœux…)
+                                </label>
+                            </div>
+                            <span class="form-hint">Sur téléphone, l'image est alors montrée en entier, sur un fond flou, au lieu d'être recadrée : le texte du visuel reste lisible.</span>
                         </div>
                     </div>
                 </div>

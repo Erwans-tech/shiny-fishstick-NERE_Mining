@@ -151,4 +151,68 @@ class HeroCarouselAdminTest extends TestCase
 
         $this->assertSame(['B', 'A'], HeroSlide::active()->where('type', 'image')->pluck('lines_fr')->all());
     }
+
+    public function test_video_slide_plays_over_its_poster_on_the_home_page(): void
+    {
+        $this->slide([
+            'type' => 'video', 'image_path' => 'images/hero/fete-independance-team-karma.webp',
+            'video_url' => 'videos/hero/fete-independance-11-decembre.mp4', 'copy_fr' => 'Carte vidéo', 'show_whole' => true,
+        ]);
+        $this->slide(['copy_fr' => 'Carte photo', 'sort_order' => 1]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('data-hero-video="' . asset('videos/hero/fete-independance-11-decembre.mp4') . '"', false)
+            ->assertSee('is-whole', false)
+            ->assertSee('hero-layer-whole', false)
+            ->assertSeeInOrder(['Carte vidéo', 'Carte photo']);
+    }
+
+    public function test_admin_uploads_and_removes_a_video(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        $disk = Storage::disk(config('filesystems.default'));
+
+        $this->asAdmin()->post(route('admin.hero.store'), [
+            'image' => UploadedFile::fake()->image('affiche.jpg', 1920, 1080),
+            'video' => UploadedFile::fake()->create('clip.mp4', 2048, 'video/mp4'),
+            'copy_fr' => 'Avec vidéo', 'is_active' => '1', 'show_whole' => '1',
+        ])->assertRedirect(route('admin.hero.index'))->assertSessionHasNoErrors();
+
+        $slide = HeroSlide::where('copy_fr', 'Avec vidéo')->firstOrFail();
+        $this->assertTrue($slide->isVideo());
+        $this->assertTrue($slide->show_whole);
+        $this->assertStringEndsWith('.mp4', $slide->video_url);
+        $disk->assertExists($slide->video_url);
+        $this->assertNotNull($slide->video_src);
+        $this->asAdmin()->get(route('admin.hero.edit', $slide))->assertOk()->assertSee('Retirer la vidéo');
+        $this->asAdmin()->get(route('admin.hero.index'))->assertOk()->assertSee('🎬 Vidéo');
+
+        $video = $slide->video_url;
+        $this->asAdmin()->put(route('admin.hero.update', $slide), ['copy_fr' => 'Avec vidéo', 'remove_video' => '1', 'is_active' => '1'])
+            ->assertSessionHasNoErrors();
+        $slide->refresh();
+        $this->assertTrue($slide->isImage());
+        $this->assertNull($slide->video_url);
+        $disk->assertMissing($video);
+
+        $this->asAdmin()->post(route('admin.hero.store'), [
+            'image' => UploadedFile::fake()->image('affiche.jpg', 1200, 800),
+            'video' => UploadedFile::fake()->create('clip.avi', 100, 'video/x-msvideo'),
+        ])->assertSessionHasErrors(['video' => 'La vidéo doit être un fichier MP4 ou WebM.']);
+    }
+
+    public function test_adding_a_poster_to_an_old_video_slide_keeps_the_video(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        $old = $this->slide(['type' => 'video', 'image_path' => 'images/carousel/Video Project 1.mp4']);
+
+        $this->asAdmin()->put(route('admin.hero.update', $old), [
+            'image' => UploadedFile::fake()->image('affiche.jpg', 1920, 1080), 'is_active' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $old->refresh();
+        $this->assertTrue($old->isVideo());
+        $this->assertSame('images/carousel/Video Project 1.mp4', $old->video_url);
+        $this->assertTrue($old->showsOnHome());
+    }
 }
