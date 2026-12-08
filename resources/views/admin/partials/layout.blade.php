@@ -651,7 +651,7 @@
 @stack('scripts')
 
 <script src="{{ asset('js/upload-progress.js') }}?v={{ filemtime(public_path('js/upload-progress.js')) }}"></script>
-<script src="{{ asset('js/admin-animations.js') }}"></script>
+<script src="{{ asset('js/admin-animations.js') }}?v={{ filemtime(public_path('js/admin-animations.js')) }}"></script>
 <script>
 // Mobile sidebar toggle
 (function(){

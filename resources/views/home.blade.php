@@ -2,57 +2,8 @@
     $en  = ($locale ?? 'fr') === 'en';
     $loc = $locale ?? 'fr';
     
-    // HARDCODED HERO IMAGES - No database dependency
-    $heroImages = collect([
-        [
-            'type' => 'image', 
-            'url' => asset('images/hero/7I0F6l1lmLkgswXMdTDm4ayucFaHUgcMJcnzn0im.webp'),
-            'embed_url' => null,
-            'is_local_video' => false,
-            'title' => 'Néré Mining',
-            'caption' => null,
-            'kicker' => 'Néré Mining',
-            'copy' => $en ? 'A mining company rooted in the national economy' : 'Une entreprise minière à ancrage national',
-            'lines' => $en ? ['Burkinabè gold group:', 'Néré Mining'] : ['Groupe aurifère burkinabè :', 'Néré Mining'],
-            'link' => route($en ? 'english.company' : 'company'),
-        ],
-        [
-            'type' => 'image', 
-            'url' => asset('images/hero/H7eEolBtJlKwU8I1VCj8iU4g6G0cNthAfc55kopr.webp'),
-            'embed_url' => null,
-            'is_local_video' => false,
-            'title' => 'Néré Mining',
-            'caption' => null,
-            'kicker' => 'Néré Mining',
-            'copy' => $en ? 'An operating mine: Riverstone Karma' : 'Une mine en exploitation : Riverstone Karma',
-            'lines' => ['Riverstone', 'Karma'],
-            'link' => route($en ? 'english.karma' : 'karma'),
-        ],
-        [
-            'type' => 'image', 
-            'url' => asset('images/hero/UCrXfKr1OeYXovqWbAyM48WdKySdWoGQgpc99SGs.webp'),
-            'embed_url' => null,
-            'is_local_video' => false,
-            'title' => 'Néré Mining',
-            'caption' => null,
-            'kicker' => 'Néré Mining',
-            'copy' => $en ? 'Exploration activities and a development portfolio' : 'Des activités d\'exploration et un portefeuille en développement',
-            'lines' => $en ? ['A portfolio', 'in development'] : ['Un portefeuille', 'en développement'],
-            'link' => route($en ? 'english.projects' : 'projects'),
-        ],
-        [
-            'type' => 'image', 
-            'url' => asset('images/hero/Aqlk75ywPYBXsQWFa0Z7pRFKAdLsajbcqDPSY3FV.webp'),
-            'embed_url' => null,
-            'is_local_video' => false,
-            'title' => 'Néré Mining',
-            'caption' => null,
-            'kicker' => 'Néré Mining',
-            'copy' => $en ? 'An ambition based on performance, responsibility and shared value creation' : 'Une ambition fondée sur la performance, la responsabilité et la création de valeur partagée',
-            'lines' => $en ? ['Shared', 'value'] : ['Une valeur', 'partagée'],
-            'link' => route($en ? 'english.sustainability' : 'sustainability'),
-        ],
-    ]);
+    // Carousel slides, managed in the admin (Carrousel Hero)
+    $heroImages = \App\Models\HeroSlide::forHome($en);
     
 @endphp
 <!DOCTYPE html>
@@ -668,15 +619,16 @@
         <div class="hero-copy">
             @foreach($heroImages as $index => $heroImage)
             <div class="hero-copy-slide {{ $index === 0 ? 'is-active' : '' }}" @if($index !== 0) aria-hidden="true" inert @endif>
-                @if(!empty($heroImage['link']))
-                <a class="hero-card" href="{{ $heroImage['link'] }}">
+                @if(!empty($heroImage['copy']))
+                @php $cardTag = !empty($heroImage['link']) ? 'a' : 'div'; @endphp
+                <{{ $cardTag }} class="hero-card" @if(!empty($heroImage['link'])) href="{{ $heroImage['link'] }}" @endif>
                     <span class="hero-card-thumb" style="background-image:url('{{ $heroImage['url'] }}')" aria-hidden="true"></span>
-                    <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span><svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg></span>
-                </a>
+                    <span><span class="hero-card-text">{{ $heroImage['copy'] }}</span>@if(!empty($heroImage['link']))<svg viewBox="0 0 19 19" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M4 9.5h10.5m-5.25 5.25L14.5 9.5 9.25 4.25"/></svg>@endif</span>
+                </{{ $cardTag }}>
                 @endif
                 @if(!empty($heroImage['lines']))
                 <h2 class="hero-title">
-                    @foreach(($heroImage['lines'] ?? [$heroImage['copy'] ?? '']) as $line)
+                    @foreach($heroImage['lines'] as $line)
                     <span class="hero-line"><span class="hero-line-in">{{ $line }}</span></span>
                     @endforeach
                 </h2>

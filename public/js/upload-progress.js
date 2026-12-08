@@ -76,12 +76,14 @@
     }
 
     function replacePage(xhr) {
-        document.open();
-        document.write(xhr.responseText);
-        document.close();
+        // Set the address first: the new page's scripts and a later reload
+        // must see the page the server answered with, not the form.
         if (xhr.responseURL) {
             history.replaceState(null, '', xhr.responseURL);
         }
+        document.open();
+        document.write(xhr.responseText);
+        document.close();
     }
 
     function send(form, submitter) {

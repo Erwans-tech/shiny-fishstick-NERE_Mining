@@ -4,106 +4,41 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\HeroSlide;
+use App\Support\HeroImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
+/**
+ * Home page carousel. Each slide is a photo with a big title, a small linked
+ * card and a link, in French and English. The home page reads these slides.
+ */
 class AdminHeroSlideController extends Controller
 {
     public function index()
     {
         $slides = HeroSlide::orderBy('sort_order')->orderBy('id')->get();
+
         return view('admin.hero.index', compact('slides'));
     }
 
     public function create()
     {
-        return view('admin.hero.form', ['slide' => new HeroSlide()]);
+        return view('admin.hero.form', ['slide' => new HeroSlide(['is_active' => true])]);
     }
 
     public function store(Request $request)
     {
-        $type = $request->input('type', 'image');
-        $disk = config('filesystems.default');
+        $data = $this->validated($request, new HeroSlide());
 
-        // Construire les règles de validation dynamiquement
-        $rules = [
-            'type'       => ['required', 'in:image,video'],
-            'title'      => ['nullable', 'string', 'max:160'],
-            'caption'    => ['nullable', 'string', 'max:255'],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:99'],
-            'is_active'  => ['nullable', 'boolean'],
-        ];
-
-        // Image : requise si type = image
-        if ($type === 'image') {
-            $rules['image'] = ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'];
-        }
-
-        // Vidéo : URL OU fichier MP4 requis si type = video
-        if ($type === 'video') {
-            $rules['video_url'] = ['nullable', 'string', 'max:500'];
-            $rules['video_file'] = ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:51200']; // Max 50 Mo
-            $rules['cover_image'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'];
-
-            // Validation : soit video_url (YouTube/Vimeo) soit video_file doit être présent
-            $rules['video_source'] = ['required', 'in:url,file'];
-        }
-
-        $data = $request->validate($rules);
-
-        // Validation supplémentaire pour vidéo : vérifier que video_url OU video_file est présent
-        if ($type === 'video') {
-            $videoSource = $request->input('video_source');
-
-            if ($videoSource === 'url') {
-                $videoUrl = $request->input('video_url', '');
-                if (empty($videoUrl)) {
-                    return back()->withErrors(['video_url' => 'Veuillez entrer une URL YouTube ou Vimeo'])->withInput();
-                }
-                // Vérifier que c'est une URL valide YouTube ou Vimeo
-                if (!preg_match('/^https?:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)/i', $videoUrl)) {
-                    return back()->withErrors(['video_url' => 'Format d\'URL invalide. Utilisez YouTube ou Vimeo.'])->withInput();
-                }
-                $data['video_url'] = $videoUrl;
-            } elseif ($videoSource === 'file') {
-                if (!$request->hasFile('video_file')) {
-                    return back()->withErrors(['video_file' => 'Veuillez sélectionner un fichier vidéo'])->withInput();
-                }
-            }
-        }
-
-        $data['type']       = $type;
-        $data['is_active']  = $request->boolean('is_active') ?? true;
-        $data['sort_order'] = $data['sort_order'] ?? $this->nextOrder();
-
-        if ($type === 'image' && $request->hasFile('image')) {
-            $data['image_path'] = $request->file('image')->store('hero', config('filesystems.default'));
-        }
-
-        if ($type === 'video') {
-            $data['image_path'] = null;
-
-            // Option 1 : Vidéo uploadée (MP4)
-            if ($request->hasFile('video_file')) {
-                $videoPath = $request->file('video_file')->store('hero/videos', $disk);
-                $data['video_url'] = $this->publicStorageUrl($disk, $videoPath);
-            }
-
-            // Option 2 : URL YouTube/Vimeo
-            // Si pas de fichier mais URL fournie, utiliser l'URL
-
-            // Image de couverture manuelle (optionnelle, override l'auto-générée)
-            if ($request->hasFile('cover_image')) {
-                $data['image_path'] = $request->file('cover_image')->store('hero', config('filesystems.default'));
-            }
-        }
-
-        unset($data['image'], $data['cover_image'], $data['video_file'], $data['video_source']);
+        $data['type'] = 'image';
+        $data['image_path'] = HeroImage::store($request->file('image'));
+        $data['sort_order'] = (HeroSlide::max('sort_order') ?? -1) + 1;
 
         HeroSlide::create($data);
 
         return redirect()->route('admin.hero.index')
-            ->with('success', $type === 'video' ? 'Vidéo ajoutée au carrousel.' : 'Image ajoutée au carrousel.');
+            ->with('success', 'Slide ajoutée au carrousel.');
     }
 
     public function edit(HeroSlide $heroSlide)
@@ -113,81 +48,15 @@ class AdminHeroSlideController extends Controller
 
     public function update(Request $request, HeroSlide $heroSlide)
     {
-        $type = $request->input('type', $heroSlide->type ?? 'image');
-        $disk = config('filesystems.default');
+        $data = $this->validated($request, $heroSlide);
 
-        // Construire les règles de validation dynamiquement
-        $rules = [
-            'type'       => ['required', 'in:image,video'],
-            'title'      => ['nullable', 'string', 'max:160'],
-            'caption'    => ['nullable', 'string', 'max:255'],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:99'],
-            'is_active'  => ['nullable', 'boolean'],
-        ];
-
-        // Image : optionnelle si type = image (can update without changing image)
-        if ($type === 'image') {
-            $rules['image'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'];
+        if ($request->hasFile('image')) {
+            $old = $heroSlide->image_path;
+            $data['type'] = 'image';
+            $data['video_url'] = null;
+            $data['image_path'] = HeroImage::store($request->file('image'));
+            $this->deleteFile($old);
         }
-
-        // Vidéo : URL OU fichier optionnel si type = video (peuvent être modifiés séparément)
-        if ($type === 'video') {
-            $rules['video_url'] = ['nullable', 'string', 'max:500'];
-            $rules['video_file'] = ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:51200'];
-            $rules['cover_image'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'];
-            $rules['video_source'] = ['nullable', 'in:url,file'];
-        }
-
-        $data = $request->validate($rules);
-
-        // Validation supplémentaire pour vidéo
-        if ($type === 'video') {
-            $videoSource = $request->input('video_source');
-
-            if ($videoSource === 'url') {
-                $videoUrl = $request->input('video_url', '');
-                if (empty($videoUrl)) {
-                    return back()->withErrors(['video_url' => 'Veuillez entrer une URL YouTube ou Vimeo'])->withInput();
-                }
-                if (!preg_match('/^https?:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)/i', $videoUrl)) {
-                    return back()->withErrors(['video_url' => 'Format d\'URL invalide. Utilisez YouTube ou Vimeo.'])->withInput();
-                }
-                $data['video_url'] = $videoUrl;
-            } elseif ($videoSource === 'file') {
-                if (!$request->hasFile('video_file')) {
-                    return back()->withErrors(['video_file' => 'Veuillez sélectionner un fichier vidéo'])->withInput();
-                }
-            }
-        }
-
-        $data['type']       = $type;
-        $data['is_active']  = $request->boolean('is_active') ?? $heroSlide->is_active;
-        $data['sort_order'] = $data['sort_order'] ?? $heroSlide->sort_order;
-
-        if ($type === 'image' && $request->hasFile('image')) {
-            $this->deleteFile($heroSlide->image_path);
-            $data['image_path'] = $request->file('image')->store('hero', config('filesystems.default'));
-        }
-
-        if ($type === 'video') {
-            if ($request->hasFile('video_file')) {
-                $videoPath = $request->file('video_file')->store('hero/videos', $disk);
-                $data['video_url'] = $this->publicStorageUrl($disk, $videoPath);
-                $data['image_path'] = null;
-            }
-            if ($request->hasFile('cover_image')) {
-                $this->deleteFile($heroSlide->image_path);
-                $data['image_path'] = $request->file('cover_image')->store('hero', $disk);
-            }
-            // Si on passe de image → video sans cover, on garde l'ancienne image comme cover
-        }
-
-        // Si on change de vidéo → image, supprimer l'ancienne image
-        if ($heroSlide->type === 'video' && $type === 'image' && $request->hasFile('image')) {
-            $this->deleteFile($heroSlide->image_path);
-        }
-
-        unset($data['image'], $data['cover_image'], $data['video_file'], $data['video_source']);
 
         $heroSlide->update($data);
 
@@ -200,7 +69,7 @@ class AdminHeroSlideController extends Controller
         $heroSlide->update(['is_active' => ! $heroSlide->is_active]);
 
         return redirect()->route('admin.hero.index')
-            ->with('success', $heroSlide->is_active ? 'Slide activée.' : 'Slide masquée.');
+            ->with('success', $heroSlide->is_active ? 'Slide visible sur le site.' : 'Slide masquée.');
     }
 
     public function reorder(Request $request)
@@ -227,9 +96,55 @@ class AdminHeroSlideController extends Controller
             ->with('success', 'Slide supprimée du carrousel.');
     }
 
-    private function nextOrder(): int
+    /** Validates the form and returns the slide fields to save. */
+    private function validated(Request $request, HeroSlide $slide): array
     {
-        return (HeroSlide::max('sort_order') ?? -1) + 1;
+        // A photo is needed for a new slide, or to replace a video slide
+        // (the carousel only shows photos).
+        $needsImage = ! $slide->exists || ! $slide->showsOnHome();
+
+        $request->validate([
+            'image'       => [$needsImage ? 'required' : 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:15360'],
+            'title'       => ['nullable', 'string', 'max:160'],
+            'lines_fr'    => ['nullable', 'string', 'max:160'],
+            'lines_en'    => ['nullable', 'string', 'max:160'],
+            'copy_fr'     => ['nullable', 'string', 'max:200'],
+            'copy_en'     => ['nullable', 'string', 'max:200'],
+            'link_choice' => ['nullable', Rule::in(array_merge(array_keys(HeroSlide::LINKS), ['custom']))],
+            'link_custom' => ['nullable', 'required_if:link_choice,custom', 'max:255', 'regex:~^(https?://|/)\S*$~i'],
+            'is_active'   => ['nullable', 'boolean'],
+        ], [
+            'image.required'          => 'Choisissez une photo pour cette slide.',
+            'image.image'             => 'Le fichier choisi n’est pas une image lisible.',
+            'image.mimes'             => 'La photo doit être en JPG, PNG ou WebP.',
+            'image.max'               => 'La photo ne doit pas dépasser 15 Mo.',
+            'link_custom.required_if' => 'Indiquez l’adresse du lien.',
+            'link_custom.regex'       => 'L’adresse doit commencer par https:// ou par / (page du site).',
+        ], [
+            'lines_fr' => 'grand titre (français)',
+            'lines_en' => 'grand titre (anglais)',
+            'copy_fr'  => 'texte de la carte (français)',
+            'copy_en'  => 'texte de la carte (anglais)',
+        ]);
+
+        $choice = $request->input('link_choice');
+
+        return [
+            'title'     => $request->input('title'),
+            'lines_fr'  => $this->clean($request->input('lines_fr')),
+            'lines_en'  => $this->clean($request->input('lines_en')),
+            'copy_fr'   => $this->clean($request->input('copy_fr')),
+            'copy_en'   => $this->clean($request->input('copy_en')),
+            'link'      => $choice === 'custom' ? trim((string) $request->input('link_custom')) : ($choice ?: null),
+            'is_active' => $request->boolean('is_active'),
+        ];
+    }
+
+    private function clean(?string $text): ?string
+    {
+        $text = trim(str_replace("\r\n", "\n", (string) $text));
+
+        return $text === '' ? null : $text;
     }
 
     private function deleteFile(?string $path): void
@@ -237,13 +152,5 @@ class AdminHeroSlideController extends Controller
         if ($path && ! str_starts_with($path, 'images/')) {
             Storage::disk(config('filesystems.default'))->delete($path);
         }
-    }
-
-    private function publicStorageUrl(string $disk, string $path): string
-    {
-        $diskConfig = config('filesystems.disks');
-        $baseUrl = rtrim((string) ($diskConfig[$disk]['url'] ?? ''), '/');
-
-        return $baseUrl . '/' . ltrim($path, '/');
     }
 }

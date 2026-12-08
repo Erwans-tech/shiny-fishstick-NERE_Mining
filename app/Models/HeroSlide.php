@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class HeroSlide extends Model
@@ -11,10 +12,31 @@ class HeroSlide extends Model
         'type',
         'title',
         'caption',
+        'lines_fr',
+        'lines_en',
+        'copy_fr',
+        'copy_en',
+        'link',
         'image_path',
         'video_url',
         'is_active',
         'sort_order',
+    ];
+
+    /**
+     * Pages a slide can link to: key => [admin label, French route, English route].
+     * Any other value of `link` is used as a plain address.
+     */
+    public const LINKS = [
+        'company'        => ['Qui sommes-nous ?', 'company', 'english.company'],
+        'karma'          => ['Karma', 'karma', 'english.karma'],
+        'projects'       => ['Nos projets', 'projects', 'english.projects'],
+        'sustainability' => ['Développement durable', 'sustainability', 'english.sustainability'],
+        'news'           => ['Actualités', 'news.index', 'english.news'],
+        'gallery'        => ['Médiathèque', 'gallery', 'english.gallery'],
+        'reports'        => ['Publications et documents', 'reports', 'english.reports'],
+        'careers'        => ['Carrières', 'careers', 'english.careers'],
+        'contact'        => ['Contact', 'contact', 'english.contact'],
     ];
 
     protected function casts(): array
@@ -37,6 +59,12 @@ class HeroSlide extends Model
         return $this->type === 'video';
     }
 
+    /** Shown on the home carousel? It only plays images. */
+    public function showsOnHome(): bool
+    {
+        return $this->isImage() && $this->image_path && $this->url !== '';
+    }
+
     /**
      * URL d'embed pour les vidéos YouTube/Vimeo.
      * Retourne null si ce n'est pas une vidéo hébergée.
@@ -49,20 +77,17 @@ class HeroSlide extends Model
 
         $url = $this->video_url;
 
-        // YouTube : youtu.be/ID ou youtube.com/watch?v=ID ou /embed/ID
         if (preg_match('/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_\-]{11})/', $url, $m)) {
             return 'https://www.youtube.com/embed/' . $m[1]
                 . '?autoplay=1&mute=1&loop=1&playlist=' . $m[1]
                 . '&controls=0&showinfo=0&rel=0';
         }
 
-        // Vimeo : vimeo.com/ID
         if (preg_match('/vimeo\.com\/(\d+)/', $url, $m)) {
             return 'https://player.vimeo.com/video/' . $m[1]
                 . '?autoplay=1&muted=1&loop=1&background=1';
         }
 
-        // URL directe (fichier local uploadé)
         return null;
     }
 
@@ -92,6 +117,55 @@ class HeroSlide extends Model
         return '';
     }
 
+    /**
+     * Image used on the home page: the light WebP copy in public/images/hero
+     * when one exists for this file, otherwise the uploaded file.
+     */
+    public function getDisplayUrlAttribute(): string
+    {
+        if ($this->image_path && ! str_ends_with(strtolower($this->image_path), '.webp')) {
+            $webp = 'images/hero/' . pathinfo($this->image_path, PATHINFO_FILENAME) . '.webp';
+            if (is_file(public_path($webp))) {
+                return asset($webp);
+            }
+        }
+
+        return $this->url;
+    }
+
+    /** Big title lines for a language (English falls back to French). */
+    public function linesFor(bool $en): array
+    {
+        $text = $en ? ($this->lines_en ?: $this->lines_fr) : $this->lines_fr;
+
+        return array_values(array_filter(
+            array_map('trim', preg_split('/\R/', (string) $text)),
+            fn ($line) => $line !== ''
+        ));
+    }
+
+    /** Card text for a language (English falls back to French). */
+    public function copyFor(bool $en): ?string
+    {
+        $text = $en ? ($this->copy_en ?: $this->copy_fr) : $this->copy_fr;
+
+        return filled($text) ? trim($text) : null;
+    }
+
+    /** Address the card leads to, in the visitor's language. */
+    public function linkFor(bool $en): ?string
+    {
+        if (blank($this->link)) {
+            return null;
+        }
+
+        if (isset(self::LINKS[$this->link])) {
+            return route(self::LINKS[$this->link][$en ? 2 : 1]);
+        }
+
+        return $this->link;
+    }
+
     /** Scope : slides actives triées par ordre d'affichage. */
     public function scopeActive($query)
     {
@@ -99,29 +173,56 @@ class HeroSlide extends Model
     }
 
     /**
-     * Slides par défaut utilisées quand la table est vide.
-     * Retourne une collection avec la même structure que les slides en base.
+     * Slides for the home carousel, in the shape the home view expects.
+     * Falls back to the built-in slides when none can be shown.
      */
-    public static function defaults(): \Illuminate\Support\Collection
+    public static function forHome(bool $en): Collection
     {
+        try {
+            $slides = static::active()->get()
+                ->filter(fn (self $slide) => $slide->showsOnHome())
+                ->map(fn (self $slide) => [
+                    'url'   => $slide->display_url,
+                    'copy'  => $slide->copyFor($en),
+                    'lines' => $slide->linesFor($en),
+                    'link'  => $slide->linkFor($en),
+                ])
+                ->values();
+        } catch (\Throwable $e) {
+            report($e);
+            $slides = collect();
+        }
+
+        return $slides->isNotEmpty() ? $slides : static::homeDefaults($en);
+    }
+
+    /** Built-in slides, shown only if the admin has no visible image slide. */
+    public static function homeDefaults(bool $en): Collection
+    {
+        $slide = fn (string $file, string $copy, array $lines, string $link) => [
+            'url'   => asset("images/hero/{$file}.webp"),
+            'copy'  => $copy,
+            'lines' => $lines,
+            'link'  => route(self::LINKS[$link][$en ? 2 : 1]),
+        ];
+
         return collect([
-            ['type' => 'image', 'filename' => 'gyathursan-mine-5523376_1920.jpg', 'title' => 'Une mine de classe mondiale'],
-            ['type' => 'image', 'filename' => 'pexels-gunshe-5125104.jpg', 'title' => 'Des opérations responsables'],
-            ['type' => 'image', 'filename' => 'shibang-mechanical-2653706_1920.jpg', 'title' => 'L’excellence industrielle'],
-            ['type' => 'image', 'filename' => 'tyna_janoch-excavator-2781676_1920.jpg', 'title' => 'Des équipes engagées'],
-            ['type' => 'image', 'filename' => 'tyna_janoch-mine-2781686_1920.jpg', 'title' => 'Un territoire en mouvement'],
-            ['type' => 'video', 'filename' => 'Video Project 1.mp4', 'title' => 'Karma, notre mine d’or'],
-        ])->map(fn($slide, $index) => (object) [
-            'id'         => null,
-            'type'       => $slide['type'],
-            'title'      => $slide['title'],
-            'caption'    => null,
-            'image_path' => "images/carousel/{$slide['filename']}",
-            'video_url'  => null,
-            'is_active'  => true,
-            'sort_order' => $index,
-            'url'        => url("images/carousel/{$slide['filename']}"),
-            'embed_url'  => null,
+            $slide('7I0F6l1lmLkgswXMdTDm4ayucFaHUgcMJcnzn0im',
+                $en ? 'A mining company rooted in the national economy' : 'Une entreprise minière à ancrage national',
+                $en ? ['Burkinabè gold group:', 'Néré Mining'] : ['Groupe aurifère burkinabè :', 'Néré Mining'],
+                'company'),
+            $slide('H7eEolBtJlKwU8I1VCj8iU4g6G0cNthAfc55kopr',
+                $en ? 'An operating mine: Riverstone Karma' : 'Une mine en exploitation : Riverstone Karma',
+                ['Riverstone', 'Karma'],
+                'karma'),
+            $slide('UCrXfKr1OeYXovqWbAyM48WdKySdWoGQgpc99SGs',
+                $en ? 'Exploration activities and a development portfolio' : "Des activités d'exploration et un portefeuille en développement",
+                $en ? ['A portfolio', 'in development'] : ['Un portefeuille', 'en développement'],
+                'projects'),
+            $slide('Aqlk75ywPYBXsQWFa0Z7pRFKAdLsajbcqDPSY3FV',
+                $en ? 'An ambition based on performance, responsibility and shared value creation' : 'Une ambition fondée sur la performance, la responsabilité et la création de valeur partagée',
+                $en ? ['Shared', 'value'] : ['Une valeur', 'partagée'],
+                'sustainability'),
         ]);
     }
 }

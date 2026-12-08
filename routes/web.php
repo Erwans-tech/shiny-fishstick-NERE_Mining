@@ -114,9 +114,6 @@ $homeHandler = function (string $locale) {
 
     $partners = Partner::where('is_published', true)->orderBy('sort_order')->get();
 
-    // Slides du carrousel hero  - fallback sur les images statiques si table vide
-    $slides = \App\Models\HeroSlide::active()->get();
-
     // Récupère la description SEO pour la page d'accueil
     $descriptions = config('seo.descriptions')[$locale] ?? [];
     $description = $descriptions['home'] ?? '';
@@ -138,7 +135,6 @@ $homeHandler = function (string $locale) {
         'homeDescription' => SiteSetting::get('home_description'),
         'news'     => $news,
         'partners' => $partners,
-        'slides'   => $slides,
         'featuredAlbum' => $featuredAlbum,
         'videos'   => \Illuminate\Support\Facades\Schema::hasTable('videos') ? \App\Models\Video::forSite()->get() : collect(),
     ]);

@@ -1,273 +1,225 @@
 @extends('admin.partials.layout')
 @section('title', 'Carrousel Hero')
-@section('page-title', 'Carrousel  - Page d\'accueil')
+@section('page-title', 'Carrousel de la page d\'accueil')
 
 @section('content')
 
 @php
-    $defaultSlides = \App\Models\HeroSlide::defaults();
-    $displaySlides = $slides->isNotEmpty() ? $slides : $defaultSlides;
-    $activeSlides = $displaySlides->where('is_active', true)->values();
+    $links = \App\Models\HeroSlide::LINKS;
+    $onSite = $slides->filter(fn ($s) => $s->is_active && $s->showsOnHome())->values();
 @endphp
 
-{{-- En-tête --}}
+<style>
+    .hs-row td { vertical-align:middle; }
+    .hs-row.is-dragging { opacity:.45; }
+    .hs-row.is-off { opacity:.6; }
+    .hs-handle { cursor:grab; font-size:18px; color:var(--muted); text-align:center; user-select:none; }
+    .hs-thumb { width:132px; height:74px; border-radius:6px; overflow:hidden; border:1px solid var(--line); background:#1a0505 center/cover no-repeat; position:relative; }
+    .hs-thumb span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font:600 11px Inter,sans-serif; background:rgba(26,5,5,.6); }
+    .hs-lines { font:800 15px/1.15 'Hanken Grotesk',Inter,sans-serif; color:var(--green); letter-spacing:-.01em; }
+    .hs-meta { font:12px Inter,sans-serif; color:var(--muted); margin-top:4px; }
+    .hs-pos { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:var(--sand); font:600 13px Inter,sans-serif; color:var(--green); }
+    .hs-prev { position:relative; aspect-ratio:21/8; border-radius:10px; overflow:hidden; background:#1a0505; }
+    .hs-prev-slide { position:absolute; inset:0; background:center/cover no-repeat; opacity:0; transition:opacity .9s; }
+    .hs-prev-slide.is-on { opacity:1; }
+    .hs-prev-slide::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(18,4,4,.35), rgba(18,4,4,.05) 45%, rgba(18,4,4,.55)); }
+    .hs-prev-title { position:absolute; left:0; right:0; top:8%; padding:0 6%; z-index:1; text-align:center; color:#fff; font:800 clamp(20px,3.2vw,44px)/.98 'Hanken Grotesk',Inter,sans-serif; letter-spacing:-.035em; text-shadow:0 2px 14px rgba(18,4,4,.4); }
+    .hs-prev-title span { display:inline-block; padding:0 .05em; }
+    .hs-prev-card { position:absolute; right:3%; bottom:7%; z-index:1; max-width:46%; padding:8px 12px; border-radius:10px; background:rgba(58,12,12,.72); border:1px solid rgba(255,194,71,.45); color:#fff; font:500 12px/1.35 Inter,sans-serif; }
+    .hs-prev-card b { color:#ffc247; }
+    .hs-dots { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); display:flex; gap:6px; z-index:2; }
+    .hs-dots button { width:8px; height:8px; border-radius:50%; border:0; padding:0; background:rgba(255,255,255,.45); cursor:pointer; }
+    .hs-dots button.is-on { background:#ffc247; }
+</style>
+
 <div class="card" style="margin-bottom:20px;">
     <div class="card-header">
         <div>
-            <h2>🖼️ Diaporama de la page d'accueil</h2>
-            <span class="card-header-sub">
-                {{ $displaySlides->count() }} slide(s) · {{ $activeSlides->count() }} active(s)
-            </span>
+            <h2>Diaporama de la page d'accueil</h2>
+            <span class="card-header-sub">{{ $slides->count() }} slide(s) · {{ $onSite->count() }} affichée(s) sur le site</span>
         </div>
-        <a href="{{ route('admin.hero.create') }}" class="btn btn-primary">
-            + Ajouter une image
-        </a>
+        <div style="display:flex; gap:8px;">
+            <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-ghost">Voir l'accueil ↗</a>
+            <a href="{{ route('admin.hero.create') }}" class="btn btn-primary">+ Ajouter une slide</a>
+        </div>
     </div>
-
-    {{-- Aperçu en direct --}}
-    <div style="height:3px; background:linear-gradient(to right,
-        {{ $slides->where('is_active',true)->count() > 0 ? '#ffc247' : '#eadcc5' }},
-        {{ $slides->where('is_active',true)->count() > 0 ? '#e5a72f' : '#eadcc5' }}
-    );"></div>
-
-    {{-- Info box --}}
-    <div style="padding:14px 20px; background:#faf8f4; border-bottom:1px solid var(--line); font:13px Inter,sans-serif; color:var(--muted); display:flex; align-items:center; gap:10px;">
-        <span style="font-size:16px;">💡</span>
-        <span>
-            Faites glisser les lignes pour réordonner. Cliquez sur <strong>Activer/Masquer</strong> pour contrôler l'affichage sur le site en temps réel.
-            <strong style="color:#854d0e;">  - Les 6 médias par défaut restent disponibles avec vos slides configurées.</strong>
-        </span>
+    <div style="padding:14px 20px; background:#faf8f4; font:13px/1.5 Inter,sans-serif; color:var(--muted);">
+        Les slides <strong>visibles</strong> s'affichent sur l'accueil dans l'ordre ci-dessous. Glissez une ligne par la poignée ⠿ pour changer l'ordre : il est enregistré tout de suite.
+        @if($onSite->isEmpty())
+        <br><strong style="color:#991b1b;">Aucune slide n'est visible : l'accueil affiche les 4 slides de secours intégrées au site.</strong>
+        @endif
     </div>
 </div>
 
-<div id="slides-list" class="card">
+{{-- Preview --}}
+@if($onSite->isNotEmpty())
+<div class="card" style="margin-bottom:20px;">
     <div class="card-header">
-        <h2>Slides du carrousel</h2>
-        <span style="font:500 12px Inter,sans-serif; color:var(--muted);">⠿ Glisser pour réordonner</span>
+        <h2>Aperçu</h2>
+        <span class="card-header-sub">Ce que voient les visiteurs (version française)</span>
     </div>
+    <div class="card-body">
+        <div class="hs-prev" id="hs-prev">
+            @foreach($onSite as $i => $s)
+            <div class="hs-prev-slide {{ $i === 0 ? 'is-on' : '' }}" style="background-image:url('{{ $s->display_url }}')">
+                @if($s->linesFor(false))
+                <div class="hs-prev-title">@foreach($s->linesFor(false) as $line)<span>{{ $line }}</span> @endforeach</div>
+                @endif
+                @if($s->copyFor(false))
+                <div class="hs-prev-card">{{ $s->copyFor(false) }} @if($s->link)<b>→</b>@endif</div>
+                @endif
+            </div>
+            @endforeach
+            @if($onSite->count() > 1)
+            <div class="hs-dots">
+                @foreach($onSite as $i => $s)<button type="button" class="{{ $i === 0 ? 'is-on' : '' }}" aria-label="Slide {{ $i + 1 }}"></button>@endforeach
+            </div>
+            @endif
+        </div>
+    </div>
+</div>
+@endif
+
+<div class="card">
+    <div class="card-header">
+        <h2>Slides</h2>
+        <span id="hs-save" style="font:500 12px Inter,sans-serif; color:var(--muted);"></span>
+    </div>
+    @if($slides->isEmpty())
+    <div class="card-body" style="text-align:center; color:var(--muted);">
+        Aucune slide pour le moment. <a href="{{ route('admin.hero.create') }}">Ajouter la première</a>.
+    </div>
+    @else
     <div class="table-wrap">
         <table>
             <thead>
                 <tr>
-                    <th style="width:44px;">⠿</th>
-                    <th style="width:120px;">Aperçu</th>
-                    <th>Titre / Légende</th>
-                    <th style="width:80px;">Ordre</th>
-                    <th style="width:100px;">Statut</th>
-                    <th style="width:160px;">Actions</th>
+                    <th style="width:40px;"></th>
+                    <th style="width:60px;">Ordre</th>
+                    <th style="width:150px;">Photo</th>
+                    <th>Grand titre · carte · lien</th>
+                    <th style="width:150px;">Statut</th>
+                    <th style="width:170px;">Actions</th>
                 </tr>
             </thead>
-            <tbody id="sortable-slides">
-                @foreach($displaySlides as $slide)
-                <tr @if($slide->id) data-id="{{ $slide->id }}" @endif style="{{ $slide->id ? 'cursor:grab;' : '' }} {{ !$slide->is_active ? 'opacity:.55;' : '' }}">
-                    {{-- Handle drag --}}
-                    <td style="text-align:center; font-size:18px; color:var(--muted); {{ $slide->id ? 'cursor:grab;' : '' }}">{{ $slide->id ? '⠿' : ' -' }}</td>
-
-                    {{-- Aperçu image --}}
+            <tbody id="hs-rows">
+                @foreach($slides as $s)
+                @php
+                    $shows = $s->showsOnHome();
+                    $lines = $s->linesFor(false);
+                    $linkLabel = $s->link ? ($links[$s->link][0] ?? $s->link) : null;
+                @endphp
+                <tr class="hs-row {{ ($s->is_active && $shows) ? '' : 'is-off' }}" data-id="{{ $s->id }}">
+                    <td class="hs-handle" draggable="true" title="Glisser pour réordonner">⠿</td>
+                    <td><span class="hs-pos">{{ $loop->iteration }}</span></td>
                     <td>
-                        <div style="width:110px; height:65px; border-radius:6px; overflow:hidden; border:1px solid var(--line);">
-                               @if(($slide->type ?? 'image') === 'video')
-                               <video src="{{ $slide->url }}" muted playsinline preload="metadata"
-                                    style="width:100%; height:100%; object-fit:cover;"
-                                    aria-label="{{ $slide->title ?? 'Slide vidéo' }}"></video>
-                               @else
-                               <img src="{{ $slide->url }}"
-                                   style="width:100%; height:100%; object-fit:cover;"
-                                   alt="{{ $slide->title ?? 'Slide' }}"
-                                   loading="lazy">
-                               @endif
+                        <div class="hs-thumb" style="{{ $shows ? "background-image:url('".e($s->display_url)."')" : '' }}">
+                            @if($s->isVideo())<span>🎬 Vidéo</span>@elseif(!$shows)<span>Photo introuvable</span>@endif
                         </div>
                     </td>
-
-                    {{-- Titre + légende --}}
                     <td>
-                        <div style="font:600 13px Inter,sans-serif; color:var(--green);">
-                            {{ $slide->title ?? ' -' }}
+                        <div class="hs-lines">{{ $lines ? implode(' ', $lines) : '—' }}</div>
+                        <div class="hs-meta">
+                            {{ $s->copyFor(false) ?: 'Pas de carte' }}
+                            @if($linkLabel) · <strong>→ {{ $linkLabel }}</strong>@endif
                         </div>
-                        @if($slide->caption)
-                        <div style="font:12px Inter,sans-serif; color:var(--muted); margin-top:3px; font-style:italic;">
-                            "{{ Str::limit($slide->caption, 60) }}"
-                        </div>
+                        @if($s->title)<div class="hs-meta" style="font-style:italic;">{{ $s->title }}</div>@endif
+                        @if(!$s->lines_en && !$s->copy_en && ($s->lines_fr || $s->copy_fr))
+                        <div class="hs-meta" style="color:#854d0e;">Pas de texte anglais : le site anglais reprend le français.</div>
                         @endif
-                        <div style="font:11px Inter,sans-serif; color:var(--muted); margin-top:4px;">
-                            {{ basename($slide->image_path) }}
-                        </div>
                     </td>
-
-                    {{-- Ordre --}}
-                    <td style="text-align:center;">
-                        <span style="display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; background:var(--sand); font:600 13px Inter,sans-serif; color:var(--green);">
-                            {{ $slide->sort_order + 1 }}
-                        </span>
-                    </td>
-
-                    {{-- Statut --}}
                     <td>
-                        @if($slide->id)
-                        <form method="POST" action="{{ route('admin.hero.toggle', $slide) }}">
+                        @if(!$shows)
+                        <span class="badge badge-gray" title="Le carrousel n'affiche que des photos">Non affichée</span>
+                        <div class="hs-meta">{{ $s->isVideo() ? 'Vidéo : remplacez-la par une photo' : 'Photo manquante' }}</div>
+                        @else
+                        <form method="POST" action="{{ route('admin.hero.toggle', $s) }}">
                             @csrf @method('PATCH')
-                            <button type="submit"
-                                class="badge {{ $slide->is_active ? 'badge-green' : 'badge-gray' }}"
-                                style="border:none; cursor:pointer; padding:5px 12px;">
-                                {{ $slide->is_active ? '● Visible' : '○ Masquée' }}
+                            <button type="submit" class="badge {{ $s->is_active ? 'badge-green' : 'badge-gray' }}" style="border:none; cursor:pointer; padding:5px 12px;"
+                                    title="{{ $s->is_active ? 'Cliquer pour masquer' : 'Cliquer pour afficher' }}">
+                                {{ $s->is_active ? '● Visible' : '○ Masquée' }}
                             </button>
                         </form>
-                        @else
-                        <span class="badge badge-gray">Par défaut</span>
                         @endif
                     </td>
-
-                    {{-- Actions --}}
                     <td>
-                        @if($slide->id)
                         <div style="display:flex; gap:6px;">
-                            <a href="{{ route('admin.hero.edit', $slide) }}" class="btn btn-ghost btn-sm">
-                                Modifier
-                            </a>
-                            <form method="POST" action="{{ route('admin.hero.destroy', $slide) }}"
-                                  onsubmit="return confirm('Supprimer cette slide ?')">
+                            <a href="{{ route('admin.hero.edit', $s) }}" class="btn btn-ghost btn-sm">Modifier</a>
+                            <form method="POST" action="{{ route('admin.hero.destroy', $s) }}"
+                                  onsubmit="return confirm('Supprimer définitivement cette slide et sa photo ?')">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-danger btn-sm">✕</button>
+                                <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer">✕</button>
                             </form>
                         </div>
-                        @else
-                        <span style="font:11px Inter,sans-serif; color:var(--muted);">Automatique</span>
-                        @endif
                     </td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
+    @endif
 </div>
 
-{{-- Prévisualisation du carrousel --}}
-<div class="card" style="margin-top:20px;">
-    <div class="card-header">
-        <h2>👁 Prévisualisation du carrousel</h2>
-        <span class="card-header-sub">Rendu approximatif  - {{ $activeSlides->count() }} slide(s) active(s)</span>
-    </div>
-    <div style="position:relative; height:220px; overflow:hidden; background:#1a0505;">
-        @forelse($activeSlides as $idx => $slide)
-        <div style="
-            position:absolute; inset:0;
-            background:url('{{ $slide->url }}') center/cover;
-            opacity:{{ $idx === 0 ? '1' : '0' }};
-            transition:opacity 1s;
-        " id="preview-slide-{{ $idx }}">
-            <div style="position:absolute; inset:0; background:linear-gradient(to right, rgba(20,4,4,.75), rgba(20,4,4,.2));"></div>
-            @if($slide->caption)
-            <div style="position:absolute; bottom:20px; left:24px; color:#fff; font:500 16px Inter,sans-serif; text-shadow:0 1px 4px rgba(0,0,0,.5);">
-                {{ $slide->caption }}
-            </div>
-            @endif
-        </div>
-        @empty
-        <div style="display:flex; align-items:center; justify-content:center; height:100%; color:rgba(255,255,255,.4); font:14px Inter,sans-serif;">
-            Aucune slide active
-        </div>
-        @endforelse
-
-        {{-- Indicateurs --}}
-        @if($activeSlides->count() > 1)
-        <div style="position:absolute; bottom:10px; left:50%; transform:translateX(-50%); display:flex; gap:6px;">
-            @foreach($activeSlides as $idx => $slide)
-            <div class="preview-dot" data-idx="{{ $idx }}"
-                 style="width:8px; height:8px; border-radius:50%; background:{{ $idx === 0 ? '#ffc247' : 'rgba(255,255,255,.4)' }}; cursor:pointer; transition:background .2s;"></div>
-            @endforeach
-        </div>
-        @endif
-    </div>
-</div>
-
-{{-- Script drag-and-drop et prévisualisation --}}
 <script>
-(function(){
-    var count = {{ $activeSlides->count() }};
-    var current = 0;
-    var timer;
-
-    function showSlide(idx){
-        document.querySelectorAll('[id^="preview-slide-"]').forEach(function(el, i){
-            el.style.opacity = i === idx ? '1' : '0';
-        });
-        document.querySelectorAll('.preview-dot').forEach(function(dot, i){
-            dot.style.background = i === idx ? '#ffc247' : 'rgba(255,255,255,.4)';
-        });
-        current = idx;
+(function () {
+    // Preview: cycles like the home page
+    var slides = document.querySelectorAll('.hs-prev-slide');
+    var dots = document.querySelectorAll('.hs-dots button');
+    var cur = 0, timer;
+    function show(i) {
+        cur = i;
+        slides.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
+        dots.forEach(function (d, k) { d.classList.toggle('is-on', k === i); });
     }
+    function play() { clearInterval(timer); timer = setInterval(function () { show((cur + 1) % slides.length); }, 4000); }
+    dots.forEach(function (d, k) { d.addEventListener('click', function () { show(k); play(); }); });
+    if (slides.length > 1) play();
 
-    function autoAdvance(){
-        timer = setInterval(function(){
-            showSlide((current + 1) % Math.max(count, 1));
-        }, 3000);
-    }
+    // Drag the handle to reorder; the order is saved at once
+    var tbody = document.getElementById('hs-rows');
+    if (!tbody) return;
+    var saveEl = document.getElementById('hs-save');
+    var dragged = null, before = '';
 
-    document.querySelectorAll('.preview-dot').forEach(function(dot){
-        dot.addEventListener('click', function(){
-            clearInterval(timer);
-            showSlide(parseInt(this.dataset.idx));
-            autoAdvance();
-        });
-    });
+    function ids() { return Array.prototype.map.call(tbody.querySelectorAll('tr'), function (tr) { return tr.dataset.id; }).join(','); }
 
-    if(count > 1) autoAdvance();
-
-    // ── Drag-and-drop pour réordonner ──
-    var tbody = document.getElementById('sortable-slides');
-    if(!tbody) return;
-
-    var dragged = null;
-
-    tbody.addEventListener('dragstart', function(e){
+    tbody.addEventListener('dragstart', function (e) {
         dragged = e.target.closest('tr');
-        dragged.style.opacity = '.5';
+        before = ids();
+        dragged.classList.add('is-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setDragImage(dragged, 20, 20);
     });
-    tbody.addEventListener('dragend', function(){
-        if(dragged) dragged.style.opacity = '';
-        dragged = null;
-        saveOrder();
-    });
-    tbody.addEventListener('dragover', function(e){
+    tbody.addEventListener('dragover', function (e) {
+        if (!dragged) return;
         e.preventDefault();
         var target = e.target.closest('tr');
-        if(target && target !== dragged && target.parentNode === tbody){
-            var rect = target.getBoundingClientRect();
-            var mid  = rect.top + rect.height / 2;
-            tbody.insertBefore(dragged, e.clientY < mid ? target : target.nextSibling);
-        }
+        if (!target || target === dragged) return;
+        var r = target.getBoundingClientRect();
+        tbody.insertBefore(dragged, e.clientY < r.top + r.height / 2 ? target : target.nextSibling);
+    });
+    tbody.addEventListener('dragend', function () {
+        if (!dragged) return;
+        dragged.classList.remove('is-dragging');
+        dragged = null;
+        if (ids() !== before) save();
     });
 
-    // Rendre les lignes draggables
-    tbody.querySelectorAll('tr[data-id]').forEach(function(tr){ tr.draggable = true; });
-
-    function saveOrder(){
-        var rows = tbody.querySelectorAll('tr');
+    function save() {
         var order = [];
-        rows.forEach(function(tr, i){
-            if (tr.dataset.id) order.push({id: parseInt(tr.dataset.id), order: i});
+        tbody.querySelectorAll('tr').forEach(function (tr, i) {
+            order.push({ id: parseInt(tr.dataset.id, 10), order: i });
+            tr.querySelector('.hs-pos').textContent = i + 1;
         });
-
-        fetch('{{ route('admin.hero.reorder') }}', {
+        saveEl.textContent = 'Enregistrement…';
+        saveEl.style.color = 'var(--muted)';
+        fetch(@json(route('admin.hero.reorder')), {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content
-                    || '{{ csrf_token() }}'
-            },
-            body: JSON.stringify({order: order})
-        }).then(function(r){ return r.json(); })
-          .then(function(d){ if(d.success) showToast('Ordre sauvegardé ✓'); })
-          .catch(function(){ showToast('Erreur lors de la sauvegarde', true); });
-    }
-
-    function showToast(msg, error){
-        var t = document.createElement('div');
-        t.textContent = msg;
-        t.style.cssText = 'position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:8px;font:600 13px Inter,sans-serif;z-index:9999;animation:fadeIn .3s;' +
-            (error ? 'background:#fee2e2;color:#991b1b;' : 'background:#dcfce7;color:#166534;');
-        document.body.appendChild(t);
-        setTimeout(function(){ t.remove(); }, 3000);
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: JSON.stringify({ order: order })
+        }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function () { saveEl.textContent = '✓ Ordre enregistré — rechargez pour mettre l\'aperçu à jour'; saveEl.style.color = '#166534'; })
+          .catch(function () { saveEl.textContent = 'L\'ordre n\'a pas pu être enregistré. Rechargez la page et réessayez.'; saveEl.style.color = '#991b1b'; });
     }
 })();
 </script>

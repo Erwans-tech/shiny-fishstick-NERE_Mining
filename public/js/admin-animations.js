@@ -3,6 +3,8 @@
  * Animations spécialisées pour l'interface d'administration
  */
 
+// Wrapped so the file can run again when upload-progress.js rewrites the page
+(function () {
 class AdminAnimationController {
   constructor() {
     this.init();
@@ -522,3 +524,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Export global
 window.AdminAnimations = AdminAnimationController;
+})();
