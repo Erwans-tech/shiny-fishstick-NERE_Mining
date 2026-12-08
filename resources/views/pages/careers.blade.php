@@ -22,7 +22,7 @@
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
             <div class="career-stat sa-reveal sa-delay-1">
-                <div class="career-stat-num">409</div>
+                <div class="career-stat-num">414</div>
                 <div class="career-stat-label">{{ $en ? 'Direct employees' : 'Emplois directs' }}</div>
             </div>
             <div class="career-stat sa-reveal sa-delay-2">

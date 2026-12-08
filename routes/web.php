@@ -125,7 +125,7 @@ $homeHandler = function (string $locale) {
         'label' => $item->localized('label', $locale),
         'icon' => $item->icon,
     ])->all() : [
-        ['value' => '409', 'suffix' => '', 'label' => $locale === 'en' ? 'Direct employees' : 'Emplois directs', 'icon' => '👥'],
+        ['value' => '414', 'suffix' => '', 'label' => $locale === 'en' ? 'Direct employees' : 'Emplois directs', 'icon' => '👥'],
     ];
 
     return view('home', [

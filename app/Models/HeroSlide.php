@@ -139,9 +139,15 @@ class HeroSlide extends Model
         $text = $en ? ($this->lines_en ?: $this->lines_fr) : $this->lines_fr;
 
         return array_values(array_filter(
-            array_map('trim', preg_split('/\R/', (string) $text)),
+            array_map(fn ($line) => self::frenchSpacing(trim($line)), preg_split('/\R/', (string) $text)),
             fn ($line) => $line !== ''
         ));
+    }
+
+    /** Keeps "!", "?", ":", ";" and "%" on the same line as the word before them. */
+    private static function frenchSpacing(string $text): string
+    {
+        return preg_replace('/ +([!?:;%»])/u', "\u{00A0}$1", $text);
     }
 
     /** Card text for a language (English falls back to French). */
@@ -149,7 +155,7 @@ class HeroSlide extends Model
     {
         $text = $en ? ($this->copy_en ?: $this->copy_fr) : $this->copy_fr;
 
-        return filled($text) ? trim($text) : null;
+        return filled($text) ? self::frenchSpacing(trim($text)) : null;
     }
 
     /** Address the card leads to, in the visitor's language. */

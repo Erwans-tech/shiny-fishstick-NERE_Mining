@@ -36,7 +36,7 @@
     {{-- Stat Band améliorée --}}
     <div class="stat-band sa-reveal" style="margin-top:40px;">
         <div class="stat-item sa-stat-item-enhanced">
-            <span class="stat-value" data-count="409" data-original="409">409</span>
+            <span class="stat-value" data-count="414" data-original="414">414</span>
             <span class="stat-label">{{ $en ? 'Direct employees' : 'Emplois directs' }}</span>
         </div>
         <div class="stat-item sa-stat-item-enhanced">
